@@ -17,6 +17,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
@@ -29,6 +31,11 @@ import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.ui.AspectRatios
 import com.github.damontecres.wholphin.ui.LocalImageUrlService
 import com.github.damontecres.wholphin.ui.enableMarquee
+import com.github.damontecres.wholphin.ui.input.touchClickable
+import com.github.damontecres.wholphin.ui.input.touchSelectOnPress
+import com.github.damontecres.wholphin.ui.input.LocalInputCapabilities
+import com.github.damontecres.wholphin.ui.input.isTouchPrimary
+import com.github.damontecres.wholphin.ui.tryRequestFocus
 import kotlinx.coroutines.delay
 import org.jellyfin.sdk.model.api.ImageType
 
@@ -123,6 +130,8 @@ fun SeasonCard(
     aspectRatio: Float = AspectRatios.TALL,
 ) {
     val focused by interactionSource.collectIsFocusedAsState()
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
+    val focusRequester = remember { FocusRequester() }
     val spaceBetween by animateDpAsState(if (focused) 12.dp else 4.dp)
     val spaceBelow by animateDpAsState(if (focused) 4.dp else 12.dp)
     val focusedAfterDelay by rememberFocusedAfterDelay(interactionSource)
@@ -136,10 +145,15 @@ fun SeasonCard(
         Card(
             modifier =
                 Modifier
+                    .focusRequester(focusRequester)
+                    .touchSelectOnPress {
+                        focusRequester.tryRequestFocus()
+                    }
                     .size(imageWidth, imageHeight)
-                    .aspectRatio(aspectRationToUse),
-            onClick = onClick,
-            onLongClick = onLongClick,
+                    .aspectRatio(aspectRationToUse)
+                    .touchClickable(onClick = onClick, onLongClick = onLongClick),
+            onClick = if (touchPrimary) ({}) else onClick,
+            onLongClick = if (touchPrimary) null else onLongClick,
             interactionSource = interactionSource,
             colors =
                 CardDefaults.colors(

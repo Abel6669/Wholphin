@@ -77,6 +77,8 @@ import com.github.damontecres.wholphin.services.SetupNavigationManager
 import com.github.damontecres.wholphin.ui.FontAwesome
 import com.github.damontecres.wholphin.ui.components.TimeDisplay
 import com.github.damontecres.wholphin.ui.ifElse
+import com.github.damontecres.wholphin.ui.input.LocalInputCapabilities
+import com.github.damontecres.wholphin.ui.input.isTouchPrimary
 import com.github.damontecres.wholphin.ui.preferences.PreferenceScreenOption
 import com.github.damontecres.wholphin.ui.setup.UserIconCardImage
 import com.github.damontecres.wholphin.ui.spacedByWithFooter
@@ -211,11 +213,13 @@ fun NavDrawer(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val density = LocalDensity.current
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
 
     val focusRequester = remember { FocusRequester() }
 
-    // If the user presses back while on the home page, open the nav drawer, another back press will quit the app
-    BackHandler(enabled = (drawerState.currentValue == DrawerValue.Closed && destination is Destination.Home)) {
+    // TV behavior: on Home, first back opens the drawer.
+    // Touch devices should keep Android back gesture semantics and not intercept this case.
+    BackHandler(enabled = (!touchPrimary && drawerState.currentValue == DrawerValue.Closed && destination is Destination.Home)) {
         drawerState.setValue(DrawerValue.Open)
         focusRequester.requestFocus()
     }
@@ -223,13 +227,29 @@ fun NavDrawer(
     val moreExpanded by viewModel.moreExpanded.observeAsState(false)
     // A negative index is a built-in page, >=0 is a library
     val selectedIndex by viewModel.selectedIndex.observeAsState(-1)
+    val handleTouchDrawerAction = touchAction@{ closeAfterSelection: Boolean, action: () -> Unit ->
+        if (touchPrimary && drawerState.currentValue == DrawerValue.Closed) {
+            drawerState.setValue(DrawerValue.Open)
+            focusRequester.tryRequestFocus()
+            return@touchAction
+        }
+        action.invoke()
+        if (touchPrimary && closeAfterSelection && drawerState.currentValue == DrawerValue.Open) {
+            drawerState.setValue(DrawerValue.Closed)
+        }
+    }
 
     BackHandler(enabled = moreExpanded && drawerState.currentValue == DrawerValue.Open) {
         viewModel.setShowMore(false)
     }
 
-    val closedDrawerWidth = CollapsedDrawerItemWidth
-    val openDrawerWidth = ExpandedDrawerItemWidth
+    // Touch behavior: when the drawer is open, back closes it.
+    BackHandler(enabled = touchPrimary && !moreExpanded && drawerState.currentValue == DrawerValue.Open) {
+        drawerState.setValue(DrawerValue.Closed)
+    }
+
+    val closedDrawerWidth = if (touchPrimary) TouchCollapsedDrawerItemWidth else CollapsedDrawerItemWidth
+    val openDrawerWidth = if (touchPrimary) TouchExpandedDrawerItemWidth else ExpandedDrawerItemWidth
     val offset by animateIntOffsetAsState(
         targetValue =
             IntOffset(
@@ -270,9 +290,11 @@ fun NavDrawer(
                         drawerOpen = isOpen,
                         interactionSource = interactionSource,
                         onClick = {
-                            viewModel.setupNavigationManager.navigateTo(
-                                SetupDestination.UserList(server),
-                            )
+                            handleTouchDrawerAction(true) {
+                                viewModel.setupNavigationManager.navigateTo(
+                                    SetupDestination.UserList(server),
+                                )
+                            }
                         },
                         modifier = Modifier,
                     )
@@ -303,8 +325,12 @@ fun NavDrawer(
                                 drawerOpen = isOpen,
                                 interactionSource = interactionSource,
                                 onClick = {
-                                    viewModel.setIndex(-2)
-                                    viewModel.navigationManager.navigateToFromDrawer(Destination.Search)
+                                    handleTouchDrawerAction(true) {
+                                        if (!(touchPrimary && selectedIndex == -2)) {
+                                            viewModel.setIndex(-2)
+                                            viewModel.navigationManager.navigateToFromDrawer(Destination.Search)
+                                        }
+                                    }
                                 },
                                 modifier =
                                     Modifier
@@ -324,11 +350,15 @@ fun NavDrawer(
                                 drawerOpen = isOpen,
                                 interactionSource = interactionSource,
                                 onClick = {
-                                    viewModel.setIndex(-1)
-                                    if (destination is Destination.Home) {
-                                        viewModel.navigationManager.reloadHome()
-                                    } else {
-                                        viewModel.navigationManager.goToHome()
+                                    handleTouchDrawerAction(true) {
+                                        viewModel.setIndex(-1)
+                                        if (!touchPrimary || destination !is Destination.Home) {
+                                            if (destination is Destination.Home) {
+                                                viewModel.navigationManager.reloadHome()
+                                            } else {
+                                                viewModel.navigationManager.goToHome()
+                                            }
+                                        }
                                     }
                                 },
                                 modifier =
@@ -349,7 +379,11 @@ fun NavDrawer(
                                     drawerOpen = isOpen,
                                     interactionSource = interactionSource,
                                     onClick = {
-                                        viewModel.onClickDrawerItem(index, it)
+                                        handleTouchDrawerAction(it !is NavDrawerItem.More) {
+                                            if (!(touchPrimary && selectedIndex == index && it !is NavDrawerItem.More)) {
+                                                viewModel.onClickDrawerItem(index, it)
+                                            }
+                                        }
                                     },
                                     modifier =
                                         Modifier
@@ -371,7 +405,11 @@ fun NavDrawer(
                                     drawerOpen = isOpen,
                                     interactionSource = interactionSource,
                                     onClick = {
-                                        viewModel.onClickDrawerItem(index, NavDrawerItem.More)
+                                        handleTouchDrawerAction(false) {
+                                            if (!(touchPrimary && selectedIndex == index)) {
+                                                viewModel.onClickDrawerItem(index, NavDrawerItem.More)
+                                            }
+                                        }
                                     },
                                     modifier =
                                         Modifier
@@ -394,10 +432,14 @@ fun NavDrawer(
                                         moreExpanded = moreExpanded,
                                         drawerOpen = isOpen,
                                         onClick = {
-                                            viewModel.onClickDrawerItem(
-                                                adjustedIndex,
-                                                it,
-                                            )
+                                            handleTouchDrawerAction(it !is NavDrawerItem.More) {
+                                                if (!(touchPrimary && selectedIndex == adjustedIndex && it !is NavDrawerItem.More)) {
+                                                    viewModel.onClickDrawerItem(
+                                                        adjustedIndex,
+                                                        it,
+                                                    )
+                                                }
+                                            }
                                         },
                                         containerColor =
                                             if (isOpen) {
@@ -425,11 +467,13 @@ fun NavDrawer(
                                 drawerOpen = isOpen,
                                 interactionSource = interactionSource,
                                 onClick = {
-                                    viewModel.navigationManager.navigateTo(
-                                        Destination.Settings(
-                                            PreferenceScreenOption.BASIC,
-                                        ),
-                                    )
+                                    handleTouchDrawerAction(true) {
+                                        viewModel.navigationManager.navigateTo(
+                                            Destination.Settings(
+                                                PreferenceScreenOption.BASIC,
+                                            ),
+                                        )
+                                    }
                                 },
                                 modifier = Modifier,
                             )

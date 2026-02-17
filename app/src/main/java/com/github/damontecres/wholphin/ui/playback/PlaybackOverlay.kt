@@ -1,16 +1,24 @@
 package com.github.damontecres.wholphin.ui.playback
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -23,6 +31,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -41,6 +50,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -60,10 +70,11 @@ import com.github.damontecres.wholphin.ui.LocalImageUrlService
 import com.github.damontecres.wholphin.ui.TimeFormatter
 import com.github.damontecres.wholphin.ui.cards.ChapterCard
 import com.github.damontecres.wholphin.ui.cards.SeasonCard
-import com.github.damontecres.wholphin.ui.components.TimeDisplay
 import com.github.damontecres.wholphin.ui.ifElse
+import com.github.damontecres.wholphin.ui.input.touchClickable
 import com.github.damontecres.wholphin.ui.isNotNullOrBlank
 import com.github.damontecres.wholphin.ui.tryRequestFocus
+import com.github.damontecres.wholphin.ui.util.LocalClock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import org.jellyfin.sdk.model.api.ImageType
@@ -96,6 +107,8 @@ fun PlaybackOverlay(
     seekForward: Duration,
     onPlaybackActionClick: (PlaybackAction) -> Unit,
     onClickPlaybackDialogType: (PlaybackDialogType) -> Unit,
+    audioOnlyModeEnabled: Boolean,
+    onToggleAudioOnlyMode: () -> Unit,
     onSeekBarChange: (Long) -> Unit,
     showDebugInfo: Boolean,
     currentPlayback: CurrentPlayback?,
@@ -129,6 +142,11 @@ fun PlaybackOverlay(
     // This will be calculated after composition
     var controllerHeight by remember { mutableStateOf(0.dp) }
     var state by remember { mutableStateOf(OverlayViewState.CONTROLLER) }
+    LaunchedEffect(controllerViewState.controlsVisible) {
+        if (!controllerViewState.controlsVisible) {
+            state = OverlayViewState.CONTROLLER
+        }
+    }
 
     // Background scrim for OSD readability
     val scrimBrush =
@@ -157,7 +175,17 @@ fun PlaybackOverlay(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .background(scrimBrush),
+                        .background(scrimBrush)
+                        .touchClickable(
+                            onClick = {
+                                if (state == OverlayViewState.CONTROLLER) {
+                                    controllerViewState.hideControls()
+                                } else {
+                                    state = OverlayViewState.CONTROLLER
+                                    controllerViewState.pulseControls()
+                                }
+                            },
+                        ),
             )
         }
 
@@ -178,7 +206,7 @@ fun PlaybackOverlay(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier =
                     Modifier
-                        .padding(bottom = 8.dp)
+                        .padding(bottom = 2.dp)
                         .onGloballyPositioned {
                             controllerHeight = with(density) { it.size.height.toDp() }
                         },
@@ -198,6 +226,8 @@ fun PlaybackOverlay(
                     seekForward = seekForward,
                     onPlaybackActionClick = onPlaybackActionClick,
                     onClickPlaybackDialogType = onClickPlaybackDialogType,
+                    audioOnlyModeEnabled = audioOnlyModeEnabled,
+                    onToggleAudioOnlyMode = onToggleAudioOnlyMode,
                     onSeekProgress = {
                         onSeekBarChange(it)
                         seekProgressMs = it
@@ -220,6 +250,12 @@ fun PlaybackOverlay(
                             modifier =
                                 Modifier
                                     .padding(start = 16.dp, top = 0.dp)
+                                    .combinedClickable(
+                                        onClick = {
+                                            controllerViewState.pulseControls()
+                                            state = nextState
+                                        },
+                                    )
                                     .onFocusChanged {
                                         if (it.isFocused) state = nextState
                                     }.focusable(),
@@ -233,6 +269,12 @@ fun PlaybackOverlay(
                             modifier =
                                 Modifier
                                     .padding(start = 16.dp, top = 0.dp)
+                                    .combinedClickable(
+                                        onClick = {
+                                            controllerViewState.pulseControls()
+                                            state = nextState
+                                        },
+                                    )
                                     .onFocusChanged {
                                         if (it.isFocused) state = nextState
                                     }.focusable(),
@@ -271,6 +313,13 @@ fun PlaybackOverlay(
                     Text(
                         text = stringResource(R.string.chapters),
                         style = MaterialTheme.typography.titleLarge,
+                        modifier =
+                            Modifier.touchClickable(
+                                onClick = {
+                                    state = OverlayViewState.CONTROLLER
+                                    controllerViewState.pulseControls()
+                                },
+                            ),
                     )
                     LazyRow(
                         contentPadding = PaddingValues(16.dp),
@@ -316,6 +365,12 @@ fun PlaybackOverlay(
                             modifier =
                                 Modifier
                                     .padding(bottom = 8.dp)
+                                    .combinedClickable(
+                                        onClick = {
+                                            controllerViewState.pulseControls()
+                                            state = OverlayViewState.QUEUE
+                                        },
+                                    )
                                     .onFocusChanged {
                                         if (it.isFocused) state = OverlayViewState.QUEUE
                                     }.focusable(),
@@ -357,6 +412,13 @@ fun PlaybackOverlay(
                     Text(
                         text = stringResource(R.string.queue),
                         style = MaterialTheme.typography.titleLarge,
+                        modifier =
+                            Modifier.touchClickable(
+                                onClick = {
+                                    state = OverlayViewState.CONTROLLER
+                                    controllerViewState.pulseControls()
+                                },
+                            ),
                     )
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -470,7 +532,7 @@ fun PlaybackOverlay(
                 Modifier
                     .align(Alignment.TopEnd),
         ) {
-            TimeDisplay()
+            PlaybackClockAndBattery()
         }
         AnimatedVisibility(
             showDebugInfo && controllerViewState.controlsVisible,
@@ -488,6 +550,78 @@ fun PlaybackOverlay(
             )
         }
     }
+}
+
+@Composable
+private fun BoxScope.PlaybackClockAndBattery(modifier: Modifier = Modifier) {
+    val timeString by LocalClock.current.timeString
+    val batteryPercent = rememberBatteryPercent()
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            modifier
+                .align(Alignment.TopEnd)
+                .padding(vertical = 16.dp, horizontal = 24.dp),
+    ) {
+        Text(
+            text = timeString,
+            fontSize = 18.sp,
+            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Text(
+            text = "${batteryPercent ?: "--"}%",
+            fontSize = 18.sp,
+            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.bodyLarge,
+        )
+    }
+}
+
+@Composable
+private fun rememberBatteryPercent(): Int? {
+    val context = LocalContext.current
+    var batteryPercent by remember { mutableStateOf<Int?>(null) }
+
+    DisposableEffect(context) {
+        val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
+        val receiver =
+            object : BroadcastReceiver() {
+                override fun onReceive(
+                    context: Context?,
+                    intent: Intent?,
+                ) {
+                    batteryPercent = intent.toBatteryPercent()
+                }
+            }
+        batteryPercent =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.registerReceiver(null, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("DEPRECATION")
+                context.registerReceiver(null, filter)
+            }.toBatteryPercent()
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            context.registerReceiver(receiver, filter)
+        }
+        onDispose {
+            runCatching { context.unregisterReceiver(receiver) }
+        }
+    }
+
+    return batteryPercent
+}
+
+private fun Intent?.toBatteryPercent(): Int? {
+    val level = this?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+    val scale = this?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+    if (level < 0 || scale <= 0) return null
+    return ((level * 100f) / scale).toInt()
 }
 
 /**
@@ -517,6 +651,8 @@ fun Controller(
     seekForward: Duration,
     onPlaybackActionClick: (PlaybackAction) -> Unit,
     onClickPlaybackDialogType: (PlaybackDialogType) -> Unit,
+    audioOnlyModeEnabled: Boolean,
+    onToggleAudioOnlyMode: () -> Unit,
     onSeekProgress: (Long) -> Unit,
     nextState: OverlayViewState?,
     currentSegment: MediaSegmentDto?,
@@ -602,6 +738,8 @@ fun Controller(
             skipBackOnResume = skipBackOnResume,
             currentSegment = currentSegment,
             onClickPlaybackDialogType = onClickPlaybackDialogType,
+            audioOnlyModeEnabled = audioOnlyModeEnabled,
+            onToggleAudioOnlyMode = onToggleAudioOnlyMode,
             moreFocusRequester = moreFocusRequester,
             captionFocusRequester = captionFocusRequester,
             settingsFocusRequester = settingsFocusRequester,

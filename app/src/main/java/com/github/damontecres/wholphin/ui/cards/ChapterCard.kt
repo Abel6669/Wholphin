@@ -9,8 +9,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -18,7 +21,12 @@ import androidx.tv.material3.Card
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.ui.AppColors
+import com.github.damontecres.wholphin.ui.input.LocalInputCapabilities
+import com.github.damontecres.wholphin.ui.input.isTouchPrimary
+import com.github.damontecres.wholphin.ui.input.touchClickable
+import com.github.damontecres.wholphin.ui.input.touchSelectOnPress
 import com.github.damontecres.wholphin.ui.roundSeconds
+import com.github.damontecres.wholphin.ui.tryRequestFocus
 import kotlin.time.Duration
 
 /**
@@ -36,10 +44,22 @@ fun ChapterCard(
     onLongClick: (() -> Unit)? = null,
     interactionSource: MutableInteractionSource? = null,
 ) {
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
+    val focusRequester = remember { FocusRequester() }
     Card(
-        modifier = modifier.size(cardHeight * aspectRatio, cardHeight),
-        onClick = onClick,
-        onLongClick = onLongClick,
+        modifier =
+            modifier
+                .focusRequester(focusRequester)
+                .touchSelectOnPress {
+                    focusRequester.tryRequestFocus()
+                }
+                .size(cardHeight * aspectRatio, cardHeight)
+                .touchClickable(
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                ),
+        onClick = if (touchPrimary) ({}) else onClick,
+        onLongClick = if (touchPrimary) null else onLongClick,
         interactionSource = interactionSource,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {

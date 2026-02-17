@@ -15,6 +15,7 @@ import androidx.tv.material3.ListItemGlow
 import androidx.tv.material3.ListItemScale
 import androidx.tv.material3.ListItemShape
 import com.github.damontecres.wholphin.ui.preferences.PreferenceTitle
+import com.github.damontecres.wholphin.ui.input.rememberTouchItemInteractions
 
 @Composable
 @NonRestartableComposable
@@ -36,24 +37,32 @@ fun HomeSettingsListItem(
     border: ListItemBorder = ListItemDefaults.border(),
     glow: ListItemGlow = ListItemDefaults.glow(),
     interactionSource: MutableInteractionSource? = null,
-) = ListItem(
-    selected = selected,
-    onClick = onClick,
-    headlineContent = {
-        PreferenceTitle(headlineText)
-    },
-    modifier = modifier,
-    enabled = enabled,
-    onLongClick = onLongClick,
-    overlineContent = overlineContent,
-    supportingContent = supportingContent,
-    leadingContent = leadingContent,
-    trailingContent = trailingContent,
-    tonalElevation = tonalElevation,
-    shape = shape,
-    colors = colors,
-    scale = scale,
-    border = border,
-    glow = glow,
-    interactionSource = interactionSource,
-)
+) {
+    val touch =
+        rememberTouchItemInteractions(
+            onClick = onClick,
+            onLongClick = onLongClick,
+            enabled = enabled,
+        )
+    ListItem(
+        selected = selected,
+        onClick = touch.onClick,
+        headlineContent = {
+            PreferenceTitle(headlineText)
+        },
+        modifier = modifier.then(touch.modifier),
+        enabled = enabled,
+        onLongClick = touch.onLongClick,
+        overlineContent = overlineContent,
+        supportingContent = supportingContent,
+        leadingContent = leadingContent,
+        trailingContent = trailingContent,
+        tonalElevation = tonalElevation,
+        shape = shape,
+        colors = colors,
+        scale = scale,
+        border = border,
+        glow = glow,
+        interactionSource = interactionSource,
+    )
+}

@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.tv.material3.ListItem
+import com.github.damontecres.wholphin.ui.input.rememberTouchItemInteractions
 
 @Composable
 fun ClickPreference(
@@ -15,10 +16,11 @@ fun ClickPreference(
     onLongClick: (() -> Unit)? = null,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
+    val touch = rememberTouchItemInteractions(onClick = onClick, onLongClick = onLongClick)
     ListItem(
         selected = false,
-        onClick = onClick,
-        onLongClick = onLongClick,
+        onClick = touch.onClick,
+        onLongClick = touch.onLongClick,
         headlineContent = {
             PreferenceTitle(title)
         },
@@ -26,6 +28,6 @@ fun ClickPreference(
             PreferenceSummary(summary)
         },
         interactionSource = interactionSource,
-        modifier = modifier,
+        modifier = modifier.then(touch.modifier),
     )
 }

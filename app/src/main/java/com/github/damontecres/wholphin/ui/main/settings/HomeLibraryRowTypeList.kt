@@ -17,10 +17,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.ListItem
-import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.services.SuggestionsWorker
+import com.github.damontecres.wholphin.ui.input.LocalInputCapabilities
+import com.github.damontecres.wholphin.ui.input.isTouchPrimary
 import com.github.damontecres.wholphin.ui.ifElse
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import org.jellyfin.sdk.model.api.CollectionType
@@ -32,8 +32,11 @@ fun HomeLibraryRowTypeList(
     modifier: Modifier,
     firstFocus: FocusRequester = remember { FocusRequester() },
 ) {
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
     val items = remember(library) { getSupportedRowTypes(library) }
-    LaunchedEffect(Unit) { firstFocus.tryRequestFocus() }
+    LaunchedEffect(touchPrimary) {
+        if (!touchPrimary) firstFocus.tryRequestFocus()
+    }
     Column(modifier = modifier) {
         TitleText(stringResource(R.string.add_row_for, library.name))
         LazyColumn(
@@ -45,18 +48,14 @@ fun HomeLibraryRowTypeList(
                     .focusRestorer(firstFocus),
         ) {
             itemsIndexed(items) { index, rowType ->
-                ListItem(
+                HomeSettingsListItem(
                     selected = false,
-                    headlineContent = {
-                        Text(
-                            text = stringResource(rowType.stringId),
-                        )
-                    },
+                    headlineText = stringResource(rowType.stringId),
                     onClick = { onClick.invoke(rowType) },
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .ifElse(index == 0, Modifier.focusRequester(firstFocus)),
+                            .ifElse(index == 0 && !touchPrimary, Modifier.focusRequester(firstFocus)),
                 )
             }
         }

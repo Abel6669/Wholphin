@@ -23,6 +23,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
@@ -40,7 +42,12 @@ import com.github.damontecres.wholphin.ui.AspectRatios
 import com.github.damontecres.wholphin.ui.FontAwesome
 import com.github.damontecres.wholphin.ui.PreviewTvSpec
 import com.github.damontecres.wholphin.ui.enableMarquee
+import com.github.damontecres.wholphin.ui.input.LocalInputCapabilities
+import com.github.damontecres.wholphin.ui.input.isTouchPrimary
+import com.github.damontecres.wholphin.ui.input.touchClickable
+import com.github.damontecres.wholphin.ui.input.touchSelectOnPress
 import com.github.damontecres.wholphin.ui.theme.WholphinTheme
+import com.github.damontecres.wholphin.ui.tryRequestFocus
 import kotlinx.coroutines.delay
 import org.jellyfin.sdk.model.UUID
 import org.jellyfin.sdk.model.api.PersonKind
@@ -78,6 +85,8 @@ fun PersonCard(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
     val hideOverlayDelay = 1_000L
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
+    val focusRequester = remember { FocusRequester() }
 
     val focused = interactionSource.collectIsFocusedAsState().value
     var focusedAfterDelay by remember { mutableStateOf(false) }
@@ -101,9 +110,17 @@ fun PersonCard(
         modifier = modifier,
     ) {
         Card(
-            modifier = Modifier,
-            onClick = onClick,
-            onLongClick = onLongClick,
+            modifier =
+                Modifier
+                    .focusRequester(focusRequester)
+                    .touchSelectOnPress {
+                        focusRequester.tryRequestFocus()
+                    }.touchClickable(
+                        onClick = onClick,
+                        onLongClick = onLongClick,
+                    ),
+            onClick = if (touchPrimary) ({}) else onClick,
+            onLongClick = if (touchPrimary) null else onLongClick,
             interactionSource = interactionSource,
             shape = CardDefaults.shape(CircleShape),
             border =

@@ -1,6 +1,7 @@
 package com.github.damontecres.wholphin.ui.setup
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,6 +46,8 @@ import com.github.damontecres.wholphin.ui.Cards
 import com.github.damontecres.wholphin.ui.components.CircularProgress
 import com.github.damontecres.wholphin.ui.components.DialogItem
 import com.github.damontecres.wholphin.ui.components.DialogPopup
+import com.github.damontecres.wholphin.ui.input.LocalInputCapabilities
+import com.github.damontecres.wholphin.ui.input.isTouchPrimary
 import com.github.damontecres.wholphin.ui.isNotNullOrBlank
 import org.jellyfin.sdk.model.api.PublicSystemInfo
 import java.util.UUID
@@ -77,10 +80,29 @@ fun ServerList(
     modifier: Modifier = Modifier,
 ) {
     var showDeleteDialog by remember { mutableStateOf<JellyfinServer?>(null) }
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
 
     LazyColumn(modifier = modifier) {
         items(servers) { server ->
             val status = connectionStatus[server.id] ?: ServerConnectionStatus.Pending
+            val onClickAction = {
+                when (status) {
+                    is ServerConnectionStatus.Success -> {
+                        onSwitchServer.invoke(server)
+                    }
+
+                    ServerConnectionStatus.Pending -> {}
+
+                    is ServerConnectionStatus.Error -> {
+                        onTestServer.invoke(server)
+                    }
+                }
+            }
+            val onLongClickAction = {
+                if (allowDelete) {
+                    showDeleteDialog = server
+                }
+            }
             ListItem(
                 enabled = true,
                 selected = false,
@@ -105,30 +127,25 @@ fun ServerList(
                         }
                     }
                 },
-                onClick = {
-                    when (status) {
-                        is ServerConnectionStatus.Success -> {
-                            onSwitchServer.invoke(server)
-                        }
-
-                        ServerConnectionStatus.Pending -> {}
-
-                        is ServerConnectionStatus.Error -> {
-                            onTestServer.invoke(server)
-                        }
-                    }
-                },
-                onLongClick = {
-                    if (allowDelete) {
-                        showDeleteDialog = server
-                    }
-                },
-                modifier = Modifier,
+                onClick = if (touchPrimary) ({}) else onClickAction,
+                onLongClick = if (!touchPrimary && allowDelete) onLongClickAction else null,
+                modifier =
+                    Modifier.then(
+                        if (touchPrimary) {
+                            Modifier.combinedClickable(
+                                onClick = onClickAction,
+                                onLongClick = if (allowDelete) onLongClickAction else null,
+                            )
+                        } else {
+                            Modifier
+                        },
+                    ),
             )
         }
         if (allowAdd) {
             item {
                 HorizontalDivider()
+                val onClickAction = { onAddServer.invoke() }
                 ListItem(
                     enabled = true,
                     selected = false,
@@ -140,8 +157,17 @@ fun ServerList(
                             contentDescription = null,
                         )
                     },
-                    onClick = { onAddServer.invoke() },
-                    modifier = Modifier,
+                    onClick = if (touchPrimary) ({}) else onClickAction,
+                    modifier =
+                        Modifier.then(
+                            if (touchPrimary) {
+                                Modifier.combinedClickable(
+                                    onClick = onClickAction,
+                                )
+                            } else {
+                                Modifier
+                            },
+                        ),
                 )
             }
         }
@@ -231,6 +257,7 @@ fun ServerIconCard(
     allowDelete: Boolean = false,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
 
     // Generate unique color for this server
     val serverColor = rememberIdColor(server.id)
@@ -253,10 +280,22 @@ fun ServerIconCard(
     ) {
         // Circular card with colored background
         Surface(
-            onClick = onClick,
-            onLongClick = if (allowDelete) onLongClick else null,
+            onClick = if (touchPrimary) ({}) else onClick,
+            onLongClick = if (!touchPrimary && allowDelete) onLongClick else null,
             interactionSource = interactionSource,
-            modifier = Modifier.size(cardSize),
+            modifier =
+                Modifier
+                    .size(cardSize)
+                    .then(
+                        if (touchPrimary) {
+                            Modifier.combinedClickable(
+                                onClick = onClick,
+                                onLongClick = if (allowDelete) onLongClick else null,
+                            )
+                        } else {
+                            Modifier
+                        },
+                    ),
             shape = ClickableSurfaceDefaults.shape(shape = CircleShape),
             colors =
                 ClickableSurfaceDefaults.colors(
@@ -366,6 +405,7 @@ fun AddServerCard(
     modifier: Modifier = Modifier,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
 
     // Use a neutral gray color for the add server card
     val addServerColor = MaterialTheme.colorScheme.surfaceVariant
@@ -380,9 +420,20 @@ fun AddServerCard(
     ) {
         // Circular card with colored background
         Surface(
-            onClick = onClick,
+            onClick = if (touchPrimary) ({}) else onClick,
             interactionSource = interactionSource,
-            modifier = Modifier.size(cardSize),
+            modifier =
+                Modifier
+                    .size(cardSize)
+                    .then(
+                        if (touchPrimary) {
+                            Modifier.combinedClickable(
+                                onClick = onClick,
+                            )
+                        } else {
+                            Modifier
+                        },
+                    ),
             shape = ClickableSurfaceDefaults.shape(shape = CircleShape),
             colors =
                 ClickableSurfaceDefaults.colors(

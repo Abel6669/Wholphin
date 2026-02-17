@@ -17,6 +17,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
@@ -30,6 +32,11 @@ import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.ui.AspectRatios
 import com.github.damontecres.wholphin.ui.components.ViewOptionImageType
 import com.github.damontecres.wholphin.ui.enableMarquee
+import com.github.damontecres.wholphin.ui.input.LocalInputCapabilities
+import com.github.damontecres.wholphin.ui.input.isTouchPrimary
+import com.github.damontecres.wholphin.ui.input.touchClickable
+import com.github.damontecres.wholphin.ui.input.touchSelectOnPress
+import com.github.damontecres.wholphin.ui.tryRequestFocus
 import kotlinx.coroutines.delay
 
 /**
@@ -48,6 +55,8 @@ fun GridCard(
     showTitle: Boolean = true,
 ) {
     val dto = item?.data
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
+    val focusRequester = remember { FocusRequester() }
     val focused by interactionSource.collectIsFocusedAsState()
     val spaceBetween by animateDpAsState(if (focused) 12.dp else 4.dp)
     val spaceBelow by animateDpAsState(if (focused) 4.dp else 12.dp)
@@ -72,9 +81,16 @@ fun GridCard(
         modifier = modifier,
     ) {
         Card(
-            modifier = Modifier.fillMaxWidth(),
-            onClick = onClick,
-            onLongClick = onLongClick,
+            modifier =
+                Modifier
+                    .focusRequester(focusRequester)
+                    .touchSelectOnPress {
+                        focusRequester.tryRequestFocus()
+                    }
+                    .fillMaxWidth()
+                    .touchClickable(onClick = onClick, onLongClick = onLongClick),
+            onClick = if (touchPrimary) ({}) else onClick,
+            onLongClick = if (touchPrimary) null else onLongClick,
             interactionSource = interactionSource,
             colors =
                 CardDefaults.colors(

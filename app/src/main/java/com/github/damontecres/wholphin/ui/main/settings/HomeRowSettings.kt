@@ -23,6 +23,8 @@ import com.github.damontecres.wholphin.ui.AspectRatio
 import com.github.damontecres.wholphin.ui.Cards
 import com.github.damontecres.wholphin.ui.components.ViewOptionImageType
 import com.github.damontecres.wholphin.ui.ifElse
+import com.github.damontecres.wholphin.ui.input.LocalInputCapabilities
+import com.github.damontecres.wholphin.ui.input.isTouchPrimary
 import com.github.damontecres.wholphin.ui.preferences.ComposablePreference
 import com.github.damontecres.wholphin.ui.preferences.PreferenceGroup
 import com.github.damontecres.wholphin.ui.tryRequestFocus
@@ -37,8 +39,11 @@ fun HomeRowSettings(
     modifier: Modifier = Modifier,
     defaultViewOptions: HomeRowViewOptions = HomeRowViewOptions(),
 ) {
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
     val firstFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { firstFocus.tryRequestFocus() }
+    LaunchedEffect(touchPrimary) {
+        if (!touchPrimary) firstFocus.tryRequestFocus()
+    }
     Column(modifier = modifier) {
         TitleText(title)
         LazyColumn {

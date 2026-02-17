@@ -17,6 +17,8 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.github.damontecres.wholphin.R
+import com.github.damontecres.wholphin.ui.input.LocalInputCapabilities
+import com.github.damontecres.wholphin.ui.input.isTouchPrimary
 import com.github.damontecres.wholphin.ui.ifElse
 
 @Composable
@@ -28,6 +30,7 @@ fun HomeSettingsAddRow(
     modifier: Modifier,
     firstFocus: FocusRequester = remember { FocusRequester() },
 ) {
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
 //    LaunchedEffect(Unit) { firstFocus.tryRequestFocus() }
     Column(modifier = modifier) {
         TitleText(stringResource(R.string.add_row))
@@ -50,7 +53,7 @@ fun HomeSettingsAddRow(
                     selected = false,
                     headlineText = stringResource(type.stringId),
                     onClick = { onClickMeta.invoke(type) },
-                    modifier = Modifier.ifElse(index == 0, Modifier.focusRequester(firstFocus)),
+                    modifier = Modifier.ifElse(index == 0 && !touchPrimary, Modifier.focusRequester(firstFocus)),
                 )
             }
             item {

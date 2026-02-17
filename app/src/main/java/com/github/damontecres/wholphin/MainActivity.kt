@@ -1,6 +1,7 @@
 package com.github.damontecres.wholphin
 
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Bundle
 import android.view.WindowManager
@@ -23,7 +24,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.datastore.core.DataStore
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
@@ -61,6 +66,8 @@ import com.github.damontecres.wholphin.ui.CoilConfig
 import com.github.damontecres.wholphin.ui.LocalImageUrlService
 import com.github.damontecres.wholphin.ui.components.LoadingPage
 import com.github.damontecres.wholphin.ui.detail.series.SeasonEpisodeIds
+import com.github.damontecres.wholphin.ui.input.InputCapabilities
+import com.github.damontecres.wholphin.ui.input.LocalInputCapabilities
 import com.github.damontecres.wholphin.ui.launchIO
 import com.github.damontecres.wholphin.ui.nav.ApplicationContent
 import com.github.damontecres.wholphin.ui.nav.Destination
@@ -136,6 +143,7 @@ class MainActivity : AppCompatActivity() {
     @OptIn(ExperimentalTvMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        hideSystemBars()
         instance = this
         Timber.i("MainActivity.onCreate: savedInstanceState is null=${savedInstanceState == null}")
         lifecycle.addObserver(playbackLifecycleObserver)
@@ -196,7 +204,24 @@ class MainActivity : AppCompatActivity() {
                 LaunchedEffect(appPreferences.debugLogging) {
                     DebugLogTree.INSTANCE.enabled = appPreferences.debugLogging
                 }
-                CompositionLocalProvider(LocalImageUrlService provides imageUrlService) {
+                val hasTouchScreen =
+                    remember {
+                        packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
+                    }
+                val localConfiguration = LocalConfiguration.current
+                val inputCapabilities =
+                    remember(hasTouchScreen, localConfiguration.uiMode) {
+                        InputCapabilities(
+                            hasTouchScreen = hasTouchScreen,
+                            isTelevisionUi =
+                                (localConfiguration.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
+                                    Configuration.UI_MODE_TYPE_TELEVISION,
+                        )
+                    }
+                CompositionLocalProvider(
+                    LocalImageUrlService provides imageUrlService,
+                    LocalInputCapabilities provides inputCapabilities,
+                ) {
                     WholphinTheme(
                         true,
                         appThemeColors = appPreferences.interfacePreferences.appThemeColors,
@@ -320,9 +345,17 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        hideSystemBars()
         Timber.d("onResume")
         lifecycleScope.launchIO {
             appUpgradeHandler.run()
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            hideSystemBars()
         }
     }
 
@@ -415,6 +448,15 @@ class MainActivity : AppCompatActivity() {
                 Timber.d("Switch preferredDisplayModeId to %s", modeId)
                 window.attributes = attrs.apply { preferredDisplayModeId = modeId }
             }
+        }
+    }
+
+    private fun hideSystemBars() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
         }
     }
 

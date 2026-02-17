@@ -37,6 +37,8 @@ fun ImageOverlay(
     image: ImageState,
     onClickItem: (BaseItem) -> Unit,
     onLongClickItem: (BaseItem) -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
     onZoom: (Float) -> Unit,
     onRotate: (Int) -> Unit,
     onReset: () -> Unit,
@@ -126,6 +128,8 @@ fun ImageOverlay(
                 moreOnClick = {
                     showDialog = moreDialogParams
                 },
+                onPrevious = onPrevious,
+                onNext = onNext,
                 onZoom = onZoom,
                 onRotate = onRotate,
                 onReset = onReset,

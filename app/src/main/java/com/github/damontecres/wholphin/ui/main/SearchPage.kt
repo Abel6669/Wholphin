@@ -1,6 +1,7 @@
 package com.github.damontecres.wholphin.ui.main
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,6 +62,8 @@ import com.github.damontecres.wholphin.ui.components.SearchEditTextBox
 import com.github.damontecres.wholphin.ui.components.VoiceInputManager
 import com.github.damontecres.wholphin.ui.components.VoiceSearchButton
 import com.github.damontecres.wholphin.ui.data.RowColumn
+import com.github.damontecres.wholphin.ui.input.LocalInputCapabilities
+import com.github.damontecres.wholphin.ui.input.isTouchPrimary
 import com.github.damontecres.wholphin.ui.isNotNullOrBlank
 import com.github.damontecres.wholphin.ui.launchIO
 import com.github.damontecres.wholphin.ui.nav.Destination
@@ -217,6 +220,7 @@ fun SearchPage(
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val movies by viewModel.movies.observeAsState(SearchResult.NoQuery)
@@ -257,14 +261,17 @@ fun SearchPage(
             }
         }
     }
-    LaunchedEffect(Unit) {
-        focusRequesters.getOrNull(position.row)?.tryRequestFocus()
+    LaunchedEffect(touchPrimary) {
+        if (!touchPrimary) {
+            focusRequesters.getOrNull(position.row)?.tryRequestFocus()
+        }
     }
     val onClickItem = { index: Int, item: BaseItem ->
         viewModel.navigationManager.navigateTo(item.destination())
     }
 
     LaunchedEffect(searchClicked, movies, collections, series, episodes, seerrResults) {
+        if (touchPrimary) return@LaunchedEffect
         if (!searchClicked) return@LaunchedEffect
 
         withContext(Dispatchers.IO) {
@@ -303,6 +310,9 @@ fun SearchPage(
                         isSearchActive -> {
                             isSearchActive = false
                             keyboardController?.hide()
+                            if (touchPrimary) {
+                                focusManager.clearFocus(force = true)
+                            }
                         }
 
                         else -> {
@@ -335,14 +345,34 @@ fun SearchPage(
                             query = it
                         },
                         onSearchClick = { triggerImmediateSearch(query) },
-                        readOnly = !isSearchActive,
+                        readOnly = !touchPrimary && !isSearchActive,
                         modifier =
                             Modifier
                                 .focusRequester(textFieldFocusRequester)
+                                .then(
+                                    if (touchPrimary) {
+                                        Modifier.combinedClickable(
+                                            onClick = {
+                                                isSearchActive = true
+                                                keyboardController?.show()
+                                            },
+                                        )
+                                    } else {
+                                        Modifier
+                                    },
+                                )
                                 .onFocusChanged { state ->
                                     isTextFieldFocused = state.isFocused
-                                    if (!state.isFocused) isSearchActive = false
+                                    if (state.isFocused) {
+                                        isSearchActive = true
+                                    } else {
+                                        isSearchActive = false
+                                    }
+                                    if (touchPrimary && state.isFocused) {
+                                        keyboardController?.show()
+                                    }
                                 }.onPreviewKeyEvent { event ->
+                                    if (touchPrimary) return@onPreviewKeyEvent false
                                     val isActivationKey =
                                         event.key in listOf(Key.DirectionCenter, Key.Enter)
                                     if (event.type == KeyEventType.KeyUp && isActivationKey && !isSearchActive) {

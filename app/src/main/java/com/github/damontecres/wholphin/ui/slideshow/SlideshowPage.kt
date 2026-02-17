@@ -200,6 +200,28 @@ fun SlideshowPage(
         }
     }
 
+    fun previousImage() {
+        if (!viewModel.previousImage()) {
+            Toast
+                .makeText(
+                    context,
+                    R.string.slideshow_at_beginning,
+                    Toast.LENGTH_SHORT,
+                ).show()
+        }
+    }
+
+    fun nextImage() {
+        if (!viewModel.nextImage()) {
+            Toast
+                .makeText(
+                    context,
+                    R.string.no_more_images,
+                    Toast.LENGTH_SHORT,
+                ).show()
+        }
+    }
+
     LaunchedEffect(imageState) {
         reset(true)
     }
@@ -275,27 +297,14 @@ fun SlideshowPage(
                     } else if (!isOverlayShowing && (it.key == Key.DirectionLeft || it.key == Key.DirectionRight)) {
                         when (it.key) {
                             Key.DirectionLeft, Key.DirectionUpLeft, Key.DirectionDownLeft -> {
-                                if (!viewModel.previousImage()) {
-                                    Toast
-                                        .makeText(
-                                            context,
-                                            R.string.slideshow_at_beginning,
-                                            Toast.LENGTH_SHORT,
-                                        ).show()
-                                }
+                                previousImage()
                             }
 
                             Key.DirectionRight, Key.DirectionUpRight, Key.DirectionDownRight -> {
-                                if (!viewModel.nextImage()) {
-                                    Toast
-                                        .makeText(
-                                            context,
-                                            R.string.no_more_images,
-                                            Toast.LENGTH_SHORT,
-                                        ).show()
-                                }
+                                nextImage()
                             }
                         }
+                        result = true
                     } else if (isOverlayShowing && it.key == Key.Back) {
                         showOverlay = false
                         viewModel.unpauseSlideshow()
@@ -479,6 +488,14 @@ fun SlideshowPage(
                     count = pager?.size ?: -1,
                     onClickItem = {},
                     onLongClickItem = {},
+                    onPrevious = {
+                        previousImage()
+                        viewModel.pulseSlideshow()
+                    },
+                    onNext = {
+                        nextImage()
+                        viewModel.pulseSlideshow()
+                    },
                     onZoom = ::zoom,
                     onRotate = { rotation += it },
                     onReset = { reset(true) },

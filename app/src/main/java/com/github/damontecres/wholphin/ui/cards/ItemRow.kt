@@ -21,6 +21,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import com.github.damontecres.wholphin.ui.ifElse
+import com.github.damontecres.wholphin.ui.input.LocalInputCapabilities
+import com.github.damontecres.wholphin.ui.input.isTouchPrimary
 import com.github.damontecres.wholphin.ui.rememberInt
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 
@@ -40,6 +43,7 @@ fun <T> ItemRow(
     modifier: Modifier = Modifier,
     horizontalPadding: Dp = 16.dp,
 ) {
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
     val state = rememberLazyListState()
     val firstFocus = remember { FocusRequester() }
     val focusRequester = remember { FocusRequester() }
@@ -49,7 +53,9 @@ fun <T> ItemRow(
         modifier =
             modifier.focusProperties {
                 onEnter = {
-                    focusRequester.tryRequestFocus()
+                    if (!touchPrimary) {
+                        focusRequester.tryRequestFocus()
+                    }
                 }
             },
     ) {
@@ -66,13 +72,13 @@ fun <T> ItemRow(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .focusGroup()
-                    .focusRestorer(firstFocus)
-                    .focusRequester(focusRequester),
+                    .ifElse(!touchPrimary, Modifier.focusGroup())
+                    .ifElse(!touchPrimary, Modifier.focusRestorer(firstFocus))
+                    .ifElse(!touchPrimary, Modifier.focusRequester(focusRequester)),
         ) {
             itemsIndexed(items) { index, item ->
                 val cardModifier =
-                    if (index == position) {
+                    if (!touchPrimary && index == position) {
                         Modifier.focusRequester(firstFocus)
                     } else {
                         Modifier

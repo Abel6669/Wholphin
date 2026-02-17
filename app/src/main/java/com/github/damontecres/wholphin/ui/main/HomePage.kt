@@ -68,6 +68,8 @@ import com.github.damontecres.wholphin.ui.detail.MoreDialogActions
 import com.github.damontecres.wholphin.ui.detail.PlaylistDialog
 import com.github.damontecres.wholphin.ui.detail.PlaylistLoadingState
 import com.github.damontecres.wholphin.ui.detail.buildMoreDialogItemsForHome
+import com.github.damontecres.wholphin.ui.input.LocalInputCapabilities
+import com.github.damontecres.wholphin.ui.input.isTouchPrimary
 import com.github.damontecres.wholphin.ui.indexOfFirstOrNull
 import com.github.damontecres.wholphin.ui.isNotNullOrBlank
 import com.github.damontecres.wholphin.ui.nav.Destination
@@ -211,14 +213,16 @@ fun HomePageContent(
     takeFocus: Boolean = true,
     showEmptyRows: Boolean = false,
 ) {
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
     val focusedItem =
         position.let {
             (homeRows.getOrNull(it.row) as? HomeRowLoadingState.Success)?.items?.getOrNull(it.column)
         }
+    val showHeader = !touchPrimary || focusedItem != null
 
     val rowFocusRequesters = remember(homeRows) { List(homeRows.size) { FocusRequester() } }
     var firstFocused by remember { mutableStateOf(false) }
-    if (takeFocus) {
+    if (takeFocus && !touchPrimary) {
         LaunchedEffect(homeRows) {
             if (!firstFocused && homeRows.isNotEmpty()) {
                 if (position.row >= 0) {
@@ -239,8 +243,8 @@ fun HomePageContent(
             }
         }
     }
-    LaunchedEffect(position) {
-        if (position.row >= 0) {
+    LaunchedEffect(position, touchPrimary) {
+        if (!touchPrimary && position.row >= 0) {
             listState.animateScrollToItem(position.row)
         }
     }
@@ -249,13 +253,18 @@ fun HomePageContent(
     }
     Box(modifier = modifier) {
         Column(modifier = Modifier.fillMaxSize()) {
-            HomePageHeader(
-                item = focusedItem,
-                modifier =
-                    Modifier
-                        .padding(top = 48.dp, bottom = 32.dp, start = 8.dp)
-                        .fillMaxHeight(.33f),
-            )
+            if (showHeader) {
+                HomePageHeader(
+                    item = focusedItem,
+                    modifier =
+                        Modifier
+                            .padding(
+                                top = if (touchPrimary) 8.dp else 48.dp,
+                                bottom = if (touchPrimary) 8.dp else 32.dp,
+                                start = 8.dp,
+                            ).fillMaxHeight(if (touchPrimary) .18f else .33f),
+                )
+            }
             val density = LocalDensity.current
             val spaceAbovePx =
                 with(density) {

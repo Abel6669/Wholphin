@@ -23,6 +23,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -47,6 +49,11 @@ import com.github.damontecres.wholphin.ui.Cards
 import com.github.damontecres.wholphin.ui.FontAwesome
 import com.github.damontecres.wholphin.ui.LocalImageUrlService
 import com.github.damontecres.wholphin.ui.enableMarquee
+import com.github.damontecres.wholphin.ui.input.LocalInputCapabilities
+import com.github.damontecres.wholphin.ui.input.isTouchPrimary
+import com.github.damontecres.wholphin.ui.input.touchClickable
+import com.github.damontecres.wholphin.ui.input.touchSelectOnPress
+import com.github.damontecres.wholphin.ui.tryRequestFocus
 import org.jellyfin.sdk.model.api.ImageType
 
 /**
@@ -70,6 +77,8 @@ fun BannerCard(
     imageContentScale: ContentScale = ContentScale.FillBounds,
 ) {
     val imageUrlService = LocalImageUrlService.current
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
+    val focusRequester = remember { FocusRequester() }
     val density = LocalDensity.current
     val fillHeight =
         remember(cardHeight) {
@@ -97,9 +106,16 @@ fun BannerCard(
         }
     var imageError by remember { mutableStateOf(false) }
     Card(
-        modifier = modifier.size(cardHeight * aspectRatio, cardHeight),
-        onClick = onClick,
-        onLongClick = onLongClick,
+        modifier =
+            modifier
+                .focusRequester(focusRequester)
+                .touchSelectOnPress {
+                    focusRequester.tryRequestFocus()
+                }
+                .size(cardHeight * aspectRatio, cardHeight)
+                .touchClickable(onClick = onClick, onLongClick = onLongClick),
+        onClick = if (touchPrimary) ({}) else onClick,
+        onLongClick = if (touchPrimary) null else onLongClick,
         interactionSource = interactionSource,
         colors =
             CardDefaults.colors(

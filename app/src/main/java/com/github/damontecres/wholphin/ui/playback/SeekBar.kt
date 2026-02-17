@@ -19,6 +19,7 @@ package com.github.damontecres.wholphin.ui.playback
  */
 
 import android.view.KeyEvent
+import android.view.MotionEvent
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.focusable
@@ -44,9 +45,13 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInteropFilter
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import com.github.damontecres.wholphin.ui.handleDPadKeyEvents
+import com.github.damontecres.wholphin.ui.input.LocalInputCapabilities
+import com.github.damontecres.wholphin.ui.input.isTouchPrimary
 import kotlinx.coroutines.FlowPreview
 import kotlin.time.Duration
 
@@ -62,12 +67,19 @@ fun SteppedSeekBarImpl(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     enabled: Boolean = true,
 ) {
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
     val isFocused by interactionSource.collectIsFocusedAsState()
     var hasSeeked by remember { mutableStateOf(false) }
+    var touchSeeking by remember { mutableStateOf(false) }
     var seekProgress by remember { mutableFloatStateOf(progress) }
-    val progressToUse = if (isFocused && hasSeeked) seekProgress else progress
+    val progressToUse =
+        if ((isFocused && hasSeeked) || (touchPrimary && touchSeeking)) {
+            seekProgress
+        } else {
+            progress
+        }
     LaunchedEffect(isFocused) {
-        if (!isFocused) hasSeeked = false
+        if (!touchPrimary && !isFocused) hasSeeked = false
     }
 
     val offset = 1f / intervals
@@ -92,6 +104,13 @@ fun SteppedSeekBarImpl(
             hasSeeked = true
             seek(seekProgress)
         },
+        onSeekToProgress = {
+            controllerViewState.pulseControls()
+            seekProgress = it.coerceIn(0f, 1f)
+            hasSeeked = true
+            seek(seekProgress)
+        },
+        onTouchSeekingChanged = { touchSeeking = it },
         interactionSource = interactionSource,
         modifier = modifier,
     )
@@ -111,15 +130,21 @@ fun IntervalSeekBarImpl(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     enabled: Boolean = true,
 ) {
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
     val isFocused by interactionSource.collectIsFocusedAsState()
     var hasSeeked by remember { mutableStateOf(false) }
+    var touchSeeking by remember { mutableStateOf(false) }
     var seekPositionMs by remember { mutableLongStateOf((progress * durationMs).toLong()) }
 //    val progressToUse by remember { derivedStateOf { if (isFocused && hasSeeked) seekPositionMs else (progress * durationMs).toLong() } }
     val progressToUse =
-        if (isFocused && hasSeeked) seekPositionMs else (progress * durationMs).toLong()
+        if ((isFocused && hasSeeked) || (touchPrimary && touchSeeking)) {
+            seekPositionMs
+        } else {
+            (progress * durationMs).toLong()
+        }
 
     LaunchedEffect(isFocused) {
-        if (!isFocused) hasSeeked = false
+        if (!touchPrimary && !isFocused) hasSeeked = false
     }
 
     SeekBarDisplay(
@@ -139,6 +164,13 @@ fun IntervalSeekBarImpl(
             hasSeeked = true
             onSeek(seekPositionMs)
         },
+        onSeekToProgress = {
+            controllerViewState.pulseControls()
+            seekPositionMs = (durationMs * it.coerceIn(0f, 1f)).toLong()
+            hasSeeked = true
+            onSeek(seekPositionMs)
+        },
+        onTouchSeekingChanged = { touchSeeking = it },
         interactionSource = interactionSource,
         modifier = modifier,
     )
@@ -150,17 +182,30 @@ fun SeekBarDisplay(
     bufferedProgress: Float,
     onLeft: () -> Unit,
     onRight: () -> Unit,
+    onSeekToProgress: ((Float) -> Unit)? = null,
+    onTouchSeekingChanged: ((Boolean) -> Unit)? = null,
     interactionSource: MutableInteractionSource,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
     val color = MaterialTheme.colorScheme.border
     val onSurface = MaterialTheme.colorScheme.onSurface
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
 
     val isFocused by interactionSource.collectIsFocusedAsState()
     val animatedIndicatorHeight by animateDpAsState(
         targetValue = 6.dp.times((if (isFocused) 2f else 1f)),
     )
+    val inputTrackHeight = if (touchPrimary) 40.dp else animatedIndicatorHeight
+    val horizontalInputPadding = if (touchPrimary) 0.dp else 4.dp
+    var trackWidthPx by remember { mutableFloatStateOf(0f) }
+    val seekToTouchPosition: (Float) -> Unit = { x ->
+        val width = trackWidthPx
+        if (width > 0f && onSeekToProgress != null) {
+            val seekProgress = (x / width).coerceIn(0f, 1f)
+            onSeekToProgress.invoke(seekProgress)
+        }
+    }
 
     Column(
         modifier = modifier,
@@ -170,9 +215,40 @@ fun SeekBarDisplay(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .height(animatedIndicatorHeight)
-                    .padding(horizontal = 4.dp)
+                    .height(inputTrackHeight)
+                    .padding(horizontal = horizontalInputPadding)
+                    .onSizeChanged { trackWidthPx = it.width.toFloat() }
+                    .pointerInteropFilter { event ->
+                        if (!touchPrimary || !enabled || onSeekToProgress == null) {
+                            return@pointerInteropFilter false
+                        }
+                        when (event.actionMasked) {
+                            MotionEvent.ACTION_DOWN -> {
+                                onTouchSeekingChanged?.invoke(true)
+                                seekToTouchPosition(event.x)
+                                true
+                            }
+
+                            MotionEvent.ACTION_MOVE,
+                            MotionEvent.ACTION_UP,
+                            -> {
+                                seekToTouchPosition(event.x)
+                                if (event.actionMasked == MotionEvent.ACTION_UP) {
+                                    onTouchSeekingChanged?.invoke(false)
+                                }
+                                true
+                            }
+
+                            MotionEvent.ACTION_CANCEL -> {
+                                onTouchSeekingChanged?.invoke(false)
+                                true
+                            }
+
+                            else -> false
+                        }
+                    }
                     .onPreviewKeyEvent { event ->
+                        if (touchPrimary) return@onPreviewKeyEvent false
                         val trigger =
                             event.type == KeyEventType.KeyUp || event.nativeKeyEvent.repeatCount > 0
                         when (event.nativeKeyEvent.keyCode) {
@@ -190,14 +266,19 @@ fun SeekBarDisplay(
                     }.handleDPadKeyEvents(
                         onLeft = onLeft,
                         onRight = onRight,
-                    ).focusable(enabled = enabled, interactionSource = interactionSource),
+                    ).focusable(
+                        enabled = enabled && !touchPrimary,
+                        interactionSource = interactionSource,
+                    ),
             onDraw = {
                 val yOffset = size.height.div(2)
+                val lineThickness = animatedIndicatorHeight.toPx()
+                val markerRadius = lineThickness / 2f + 4f
                 drawLine(
                     color = onSurface.copy(alpha = 0.25f),
                     start = Offset(x = 0f, y = yOffset),
                     end = Offset(x = size.width, y = yOffset),
-                    strokeWidth = size.height,
+                    strokeWidth = lineThickness,
                     cap = StrokeCap.Round,
                 )
                 drawLine(
@@ -208,7 +289,7 @@ fun SeekBarDisplay(
                             x = size.width.times(bufferedProgress),
                             y = yOffset,
                         ),
-                    strokeWidth = size.height,
+                    strokeWidth = lineThickness,
                     cap = StrokeCap.Round,
                 )
                 drawLine(
@@ -220,12 +301,12 @@ fun SeekBarDisplay(
                             x = size.width.times(progress),
                             y = yOffset,
                         ),
-                    strokeWidth = size.height,
+                    strokeWidth = lineThickness,
                     cap = StrokeCap.Round,
                 )
                 drawCircle(
                     color = Color.White,
-                    radius = size.height + 2,
+                    radius = markerRadius,
                     center = Offset(x = size.width.times(progress), y = yOffset),
                 )
             },

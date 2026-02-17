@@ -38,6 +38,9 @@ import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.ui.SlimItemFields
 import com.github.damontecres.wholphin.ui.components.ErrorMessage
 import com.github.damontecres.wholphin.ui.components.LoadingPage
+import com.github.damontecres.wholphin.ui.input.LocalInputCapabilities
+import com.github.damontecres.wholphin.ui.input.isTouchPrimary
+import com.github.damontecres.wholphin.ui.input.rememberTouchItemInteractions
 import com.github.damontecres.wholphin.ui.launchIO
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.seasonEpisode
@@ -118,6 +121,7 @@ fun DvrSchedule(
     modifier: Modifier = Modifier,
     viewModel: DvrScheduleViewModel = hiltViewModel(),
 ) {
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
     LaunchedEffect(Unit) {
         viewModel.init()
     }
@@ -138,7 +142,7 @@ fun DvrSchedule(
         LoadingState.Success -> {
             var showDialog by remember { mutableStateOf<BaseItem?>(null) }
             val focusRequester = remember { FocusRequester() }
-            if (requestFocusAfterLoading) {
+            if (requestFocusAfterLoading && !touchPrimary) {
                 LaunchedEffect(Unit) {
                     if (active.isNotEmpty() || recordings.isNotEmpty()) {
                         focusRequester.tryRequestFocus()
@@ -278,10 +282,10 @@ fun Recording(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val touch = rememberTouchItemInteractions(onClick = onClick)
     ListItem(
         selected = false,
-        onClick = onClick,
-        modifier = modifier,
+        onClick = touch.onClick,
         colors =
             ListItemDefaults.colors(
                 containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp),
@@ -329,5 +333,7 @@ fun Recording(
                 text = time,
             )
         },
+        onLongClick = touch.onLongClick,
+        modifier = modifier.then(touch.modifier),
     )
 }

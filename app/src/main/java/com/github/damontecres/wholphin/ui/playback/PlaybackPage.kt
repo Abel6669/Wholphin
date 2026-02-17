@@ -7,6 +7,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
@@ -30,6 +31,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,6 +43,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -77,6 +80,8 @@ import com.github.damontecres.wholphin.ui.preferences.subtitle.SubtitleSettings.
 import com.github.damontecres.wholphin.ui.preferences.subtitle.SubtitleSettings.calculateEdgeSize
 import com.github.damontecres.wholphin.ui.preferences.subtitle.SubtitleSettings.toSubtitleStyle
 import com.github.damontecres.wholphin.ui.seasonEpisode
+import com.github.damontecres.wholphin.ui.seekBack
+import com.github.damontecres.wholphin.ui.seekForward
 import com.github.damontecres.wholphin.ui.skipStringRes
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.util.ExceptionHandler
@@ -166,6 +171,7 @@ fun PlaybackPageContent(
 
     val cues by viewModel.subtitleCues.observeAsState(listOf())
     var showDebugInfo by remember { mutableStateOf(prefs.showDebugInfo) }
+    var audioOnlyMode by rememberSaveable { mutableStateOf(false) }
 
     val nextUp by viewModel.nextUp.observeAsState(null)
     val playlist by viewModel.playlist.observeAsState(Playlist(listOf()))
@@ -229,16 +235,19 @@ fun PlaybackPageContent(
         skipIndicatorDuration += delta
         skipPosition = player.currentPosition
     }
+    val seekBack = prefs.skipBackMs.milliseconds
+    val seekForward = prefs.skipForwardMs.milliseconds
+    val skipBackOnResume = prefs.skipBackOnResume
     val keyHandler =
         PlaybackKeyHandler(
             player = player,
             controlsEnabled = nextUp == null,
             skipWithLeftRight = true,
-            seekForward = preferences.appPreferences.playbackPreferences.skipForwardMs.milliseconds,
-            seekBack = preferences.appPreferences.playbackPreferences.skipBackMs.milliseconds,
+            seekForward = seekForward,
+            seekBack = seekBack,
             controllerViewState = controllerViewState,
             updateSkipIndicator = updateSkipIndicator,
-            skipBackOnResume = preferences.appPreferences.playbackPreferences.skipBackOnResume,
+            skipBackOnResume = skipBackOnResume,
             onInteraction = viewModel::reportInteraction,
             oneClickPause = preferences.appPreferences.playbackPreferences.oneClickPause,
             onStop = {
@@ -268,6 +277,10 @@ fun PlaybackPageContent(
 
             PlaybackAction.ShowVideoFilterDialog -> {
                 TODO()
+            }
+
+            PlaybackAction.ToggleAudioOnlyMode -> {
+                audioOnlyMode = !audioOnlyMode
             }
 
             is PlaybackAction.ToggleAudio -> {
@@ -317,6 +330,45 @@ fun PlaybackPageContent(
                     .fillMaxSize(playerSize)
                     .align(Alignment.TopCenter)
                     .onKeyEvent(keyHandler::onKeyEvent)
+                    .ifElse(
+                        nextUp == null && !controllerViewState.controlsVisible,
+                        Modifier.pointerInput(seekBack, seekForward) {
+                            detectTapGestures(
+                                onTap = {
+                                    viewModel.reportInteraction()
+                                    controllerViewState.showControls()
+                                },
+                                onDoubleTap = { offset ->
+                                    viewModel.reportInteraction()
+                                    val sectionWidth = size.width / 3f
+                                    when {
+                                        offset.x < sectionWidth -> {
+                                            player.seekBack(seekBack)
+                                            updateSkipIndicator(-seekBack.inWholeMilliseconds)
+                                        }
+
+                                        offset.x > sectionWidth * 2f -> {
+                                            player.seekForward(seekForward)
+                                            updateSkipIndicator(seekForward.inWholeMilliseconds)
+                                        }
+
+                                        else -> {
+                                            if (player.isPlaying) {
+                                                player.pause()
+                                                controllerViewState.showControls()
+                                            } else {
+                                                player.play()
+                                                skipBackOnResume?.let {
+                                                    player.seekBack(it)
+                                                }
+                                                controllerViewState.pulseControls()
+                                            }
+                                        }
+                                    }
+                                },
+                            )
+                        },
+                    )
                     .focusRequester(focusRequester)
                     .focusable(),
         ) {
@@ -363,6 +415,14 @@ fun PlaybackPageContent(
                 }
             }
 
+            if (audioOnlyMode) {
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .background(Color.Black),
+                )
+            }
+
             // The playback controls
             AnimatedVisibility(
                 controllerViewState.controlsVisible,
@@ -383,11 +443,15 @@ fun PlaybackPageContent(
                     previousEnabled = true,
                     nextEnabled = playlist.hasNext(),
                     seekEnabled = true,
-                    seekForward = preferences.appPreferences.playbackPreferences.skipForwardMs.milliseconds,
-                    seekBack = preferences.appPreferences.playbackPreferences.skipBackMs.milliseconds,
-                    skipBackOnResume = preferences.appPreferences.playbackPreferences.skipBackOnResume,
+                    seekForward = seekForward,
+                    seekBack = seekBack,
+                    skipBackOnResume = skipBackOnResume,
                     onPlaybackActionClick = onPlaybackActionClick,
                     onClickPlaybackDialogType = { playbackDialog = it },
+                    audioOnlyModeEnabled = audioOnlyMode,
+                    onToggleAudioOnlyMode = {
+                        onPlaybackActionClick.invoke(PlaybackAction.ToggleAudioOnlyMode)
+                    },
                     onSeekBarChange = seekBarState::onValueChange,
                     showDebugInfo = showDebugInfo,
                     currentPlayback = currentPlayback,
@@ -416,7 +480,7 @@ fun PlaybackPageContent(
                 remember(subtitleSettings) { subtitleSettings.imageSubtitleOpacity / 100f }
 
             // Subtitles
-            if (skipIndicatorDuration == 0L && currentItemPlayback.subtitleIndexEnabled) {
+            if (!audioOnlyMode && skipIndicatorDuration == 0L && currentItemPlayback.subtitleIndexEnabled) {
                 val maxSize by animateFloatAsState(if (controllerViewState.controlsVisible) .7f else 1f)
                 val isImageSubtitles = remember(cues) { cues.firstOrNull()?.bitmap != null }
                 AndroidView(

@@ -29,7 +29,12 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -45,6 +50,7 @@ import androidx.compose.ui.focus.FocusState
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -56,6 +62,11 @@ import androidx.tv.material3.NavigationDrawerItemColors
 import androidx.tv.material3.NavigationDrawerItemDefaults
 import androidx.tv.material3.NavigationDrawerScope
 import androidx.tv.material3.rememberDrawerState
+import com.github.damontecres.wholphin.ui.input.LocalInputCapabilities
+import com.github.damontecres.wholphin.ui.input.isTouchPrimary
+import com.github.damontecres.wholphin.ui.input.touchClickable
+import com.github.damontecres.wholphin.ui.input.touchSelectOnPress
+import com.github.damontecres.wholphin.ui.tryRequestFocus
 
 @Composable
 fun ModalNavigationDrawer(
@@ -64,11 +75,25 @@ fun ModalNavigationDrawer(
     drawerState: DrawerState = rememberDrawerState(DrawerValue.Closed),
     content: @Composable () -> Unit,
 ) {
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
+    val layoutDirection = LocalLayoutDirection.current
+    val displayCutoutStartInset =
+        WindowInsets.displayCutout
+            .asPaddingValues()
+            .calculateStartPadding(layoutDirection)
+    val drawerStartOffset =
+        if (touchPrimary && displayCutoutStartInset > 0.dp) {
+            minOf(displayCutoutStartInset + 8.dp, 28.dp)
+        } else {
+            0.dp
+        }
+
     Box(modifier = modifier) {
         DrawerSheet(
             modifier =
                 Modifier
-                    .align(Alignment.CenterStart),
+                    .align(Alignment.CenterStart)
+                    .offset(x = drawerStartOffset),
             drawerState = drawerState,
             content = drawerContent,
         )
@@ -83,13 +108,14 @@ private fun DrawerSheet(
     drawerState: DrawerState = remember { DrawerState() },
     content: @Composable NavigationDrawerScope.(DrawerValue) -> Unit,
 ) {
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
     // indicates that the drawer has been set to its initial state and has grabbed focus if
     // necessary. Controls whether focus is used to decide the state of the drawer going forward.
     var initializationComplete: Boolean by remember { mutableStateOf(false) }
     var focusState by remember { mutableStateOf<FocusState?>(null) }
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(key1 = drawerState.currentValue) {
-        if (drawerState.currentValue == DrawerValue.Open && focusState?.hasFocus == false) {
+        if (!touchPrimary && drawerState.currentValue == DrawerValue.Open && focusState?.hasFocus == false) {
             // used to grab focus if the drawer state is set to Open on start.
             focusRequester.requestFocus()
         }
@@ -112,7 +138,7 @@ private fun DrawerSheet(
             .onFocusChanged {
                 focusState = it
 
-                if (initializationComplete) {
+                if (initializationComplete && !touchPrimary) {
                     drawerState.setValue(if (it.hasFocus) DrawerValue.Open else DrawerValue.Closed)
                 }
             }.focusGroup()
@@ -130,6 +156,8 @@ internal class NavigationDrawerScopeImpl(
 
 internal val CollapsedDrawerItemWidth = 64.dp
 internal val ExpandedDrawerItemWidth = 224.dp
+internal val TouchCollapsedDrawerItemWidth = 72.dp
+internal val TouchExpandedDrawerItemWidth = 224.dp
 internal val DrawerIconSize = 24.dp
 internal val DrawerIconPadding = (ListItemDefaults.IconSize - DrawerIconSize) / 2
 internal val DrawerAnimationStiffness = Spring.StiffnessMedium
@@ -149,13 +177,17 @@ internal fun NavigationDrawerScope.NavigationDrawerItem(
     interactionSource: MutableInteractionSource? = null,
     content: @Composable () -> Unit,
 ) {
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
+    val itemFocusRequester = remember { FocusRequester() }
+    val collapsedWidth = if (touchPrimary) TouchCollapsedDrawerItemWidth else CollapsedDrawerItemWidth
+    val expandedWidth = if (touchPrimary) TouchExpandedDrawerItemWidth else ExpandedDrawerItemWidth
     val animatedWidth by
         animateDpAsState(
             targetValue =
                 if (hasFocus) {
-                    ExpandedDrawerItemWidth
+                    expandedWidth
                 } else {
-                    CollapsedDrawerItemWidth
+                    collapsedWidth
                 },
             label = "NavigationDrawerItem width open/closed state of the drawer item",
         )
@@ -168,7 +200,7 @@ internal fun NavigationDrawerScope.NavigationDrawerItem(
 
     ListItem(
         selected = selected,
-        onClick = onClick,
+        onClick = if (touchPrimary) ({}) else onClick,
         headlineContent = content,
         leadingContent = {
             Box(
@@ -181,6 +213,15 @@ internal fun NavigationDrawerScope.NavigationDrawerItem(
         supportingContent = supportingContent,
         modifier =
             modifier
+                .focusRequester(itemFocusRequester)
+                .touchSelectOnPress {
+                    itemFocusRequester.tryRequestFocus()
+                }
+                .touchClickable(
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                    enabled = enabled,
+                )
                 .layout { measurable, constraints ->
                     val width = animatedWidth.roundToPx()
                     val height = navDrawerItemHeight.roundToPx()
@@ -196,7 +237,7 @@ internal fun NavigationDrawerScope.NavigationDrawerItem(
                     layout(placeable.width, placeable.height) { placeable.place(0, 0) }
                 },
         enabled = enabled,
-        onLongClick = onLongClick,
+        onLongClick = if (touchPrimary) null else onLongClick,
         tonalElevation = tonalElevation,
         colors = colors.toToggleableListItemColors(hasFocus),
         scale = ListItemDefaults.scale(1f, 1f),

@@ -50,6 +50,7 @@ import com.github.damontecres.wholphin.ui.components.BasicDialog
 import com.github.damontecres.wholphin.ui.components.Button
 import com.github.damontecres.wholphin.ui.components.EditTextBox
 import com.github.damontecres.wholphin.ui.components.ErrorMessage
+import com.github.damontecres.wholphin.ui.input.rememberTouchItemInteractions
 import com.github.damontecres.wholphin.ui.isNotNullOrBlank
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 
@@ -67,6 +68,14 @@ fun PlaylistList(
         modifier = modifier,
     ) {
         items(playlists) { playlist ->
+            val onClickAction = {
+                if (playlist != null) onClick.invoke(playlist)
+            }
+            val touch =
+                rememberTouchItemInteractions(
+                    onClick = onClickAction,
+                    enabled = playlist != null,
+                )
             ListItem(
                 selected = false,
                 enabled = playlist != null,
@@ -94,15 +103,15 @@ fun PlaylistList(
                         )
                     }
                 },
-                onClick = {
-                    if (playlist != null) onClick.invoke(playlist)
-                },
-                modifier = Modifier,
+                onClick = touch.onClick,
+                modifier = Modifier.then(touch.modifier),
             )
         }
         if (createEnabled) {
             item {
                 HorizontalDivider()
+                val onClickAction = { showCreateDialog = true }
+                val touch = rememberTouchItemInteractions(onClick = onClickAction)
                 ListItem(
                     selected = false,
                     headlineContent = {
@@ -117,10 +126,8 @@ fun PlaylistList(
                             contentDescription = "Add",
                         )
                     },
-                    onClick = {
-                        showCreateDialog = true
-                    },
-                    modifier = Modifier,
+                    onClick = touch.onClick,
+                    modifier = Modifier.then(touch.modifier),
                 )
             }
         }

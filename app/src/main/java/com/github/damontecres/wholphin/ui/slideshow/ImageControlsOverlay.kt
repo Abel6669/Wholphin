@@ -20,10 +20,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.util.UnstableApi
-import androidx.tv.material3.Button
-import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Icon
+import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.R
+import com.github.damontecres.wholphin.ui.components.Button
 import com.github.damontecres.wholphin.ui.components.ExpandableFaButton
 import com.github.damontecres.wholphin.ui.components.ExpandablePlayButton
 import com.github.damontecres.wholphin.ui.theme.WholphinTheme
@@ -38,6 +38,8 @@ fun ImageControlsOverlay(
     slideshowEnabled: Boolean,
     slideshowControls: SlideshowControls,
     onDismiss: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
     isImageClip: Boolean,
     onZoom: (Float) -> Unit,
     onRotate: (Int) -> Unit,
@@ -69,6 +71,34 @@ fun ImageControlsOverlay(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        item {
+            Button(
+                onClick = onPrevious,
+                modifier =
+                    Modifier
+                        .onFocusChanged(onFocused),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.baseline_skip_previous_24),
+                    contentDescription = null,
+                )
+                Text(text = "Previous")
+            }
+        }
+        item {
+            Button(
+                onClick = onNext,
+                modifier =
+                    Modifier
+                        .onFocusChanged(onFocused),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.baseline_skip_next_24),
+                    contentDescription = null,
+                )
+                Text(text = "Next")
+            }
+        }
         item {
             ExpandablePlayButton(
                 title = if (slideshowEnabled) R.string.stop_slideshow else R.string.play_slideshow,
@@ -102,7 +132,6 @@ fun ImageControlsOverlay(
                     modifier =
                         Modifier
                             .onFocusChanged(onFocused),
-                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
                 ) {
                     Icon(
                         painter =
@@ -203,6 +232,8 @@ private fun ImageControlsOverlayPreview() {
                     override fun stopSlideshow() {
                     }
                 },
+            onPrevious = {},
+            onNext = {},
             isImageClip = false,
             onZoom = {},
             onRotate = {},

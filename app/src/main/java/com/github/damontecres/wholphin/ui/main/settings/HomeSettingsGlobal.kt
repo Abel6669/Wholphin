@@ -26,6 +26,8 @@ import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.preferences.AppPreference
 import com.github.damontecres.wholphin.preferences.AppPreferences
 import com.github.damontecres.wholphin.ui.FontAwesome
+import com.github.damontecres.wholphin.ui.input.LocalInputCapabilities
+import com.github.damontecres.wholphin.ui.input.isTouchPrimary
 import com.github.damontecres.wholphin.ui.preferences.ComposablePreference
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 
@@ -40,8 +42,11 @@ fun HomeSettingsGlobal(
     onClickReset: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
     val firstFocus: FocusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { firstFocus.tryRequestFocus() }
+    LaunchedEffect(touchPrimary) {
+        if (!touchPrimary) firstFocus.tryRequestFocus()
+    }
     Column(modifier = modifier) {
         Text(
             text = stringResource(R.string.settings),

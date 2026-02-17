@@ -14,6 +14,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -30,9 +32,14 @@ import coil3.request.crossfade
 import com.github.damontecres.wholphin.ui.AspectRatios
 import com.github.damontecres.wholphin.ui.PreviewTvSpec
 import com.github.damontecres.wholphin.ui.components.Genre
+import com.github.damontecres.wholphin.ui.input.LocalInputCapabilities
+import com.github.damontecres.wholphin.ui.input.isTouchPrimary
+import com.github.damontecres.wholphin.ui.input.touchClickable
+import com.github.damontecres.wholphin.ui.input.touchSelectOnPress
 import com.github.damontecres.wholphin.ui.isNotNullOrBlank
 import com.github.damontecres.wholphin.ui.setup.rememberIdColor
 import com.github.damontecres.wholphin.ui.theme.WholphinTheme
+import com.github.damontecres.wholphin.ui.tryRequestFocus
 import java.util.UUID
 
 @Composable
@@ -62,11 +69,21 @@ fun GenreCard(
     modifier: Modifier = Modifier,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
+    val focusRequester = remember { FocusRequester() }
     val background = rememberIdColor(genreId).copy(alpha = .6f)
     Card(
-        modifier = modifier,
-        onClick = onClick,
-        onLongClick = onLongClick,
+        modifier =
+            modifier
+                .focusRequester(focusRequester)
+                .touchSelectOnPress {
+                    focusRequester.tryRequestFocus()
+                }.touchClickable(
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                ),
+        onClick = if (touchPrimary) ({}) else onClick,
+        onLongClick = if (touchPrimary) null else onLongClick,
         interactionSource = interactionSource,
         colors =
             CardDefaults.colors(

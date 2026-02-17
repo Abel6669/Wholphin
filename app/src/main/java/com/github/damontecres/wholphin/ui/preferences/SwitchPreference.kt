@@ -10,6 +10,7 @@ import androidx.tv.material3.Switch
 import androidx.tv.material3.SwitchColors
 import androidx.tv.material3.SwitchDefaults
 import com.github.damontecres.wholphin.preferences.AppThemeColors
+import com.github.damontecres.wholphin.ui.input.rememberTouchItemInteractions
 import com.github.damontecres.wholphin.ui.theme.LocalTheme
 
 @Composable
@@ -42,10 +43,11 @@ fun SwitchPreference(
     onLongClick: (() -> Unit)? = null,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
+    val touch = rememberTouchItemInteractions(onClick = onClick, onLongClick = onLongClick)
     ListItem(
         selected = false,
-        onClick = onClick,
-        onLongClick = onLongClick,
+        onClick = touch.onClick,
+        onLongClick = touch.onLongClick,
         headlineContent = {
             PreferenceTitle(title)
         },
@@ -60,7 +62,7 @@ fun SwitchPreference(
             )
         },
         interactionSource = interactionSource,
-        modifier = modifier,
+        modifier = modifier.then(touch.modifier),
     )
 }
 

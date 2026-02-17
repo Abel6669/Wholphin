@@ -51,6 +51,7 @@ import com.github.damontecres.wholphin.ui.FontAwesome
 import com.github.damontecres.wholphin.ui.PreviewTvSpec
 import com.github.damontecres.wholphin.ui.components.BasicDialog
 import com.github.damontecres.wholphin.ui.components.Button
+import com.github.damontecres.wholphin.ui.input.rememberTouchItemInteractions
 import com.github.damontecres.wholphin.ui.launchDefault
 import com.github.damontecres.wholphin.ui.launchIO
 import com.github.damontecres.wholphin.ui.nav.NavDrawerItem
@@ -205,6 +206,7 @@ fun NavDrawerPreferenceListItem(
     onMoveDown: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val touch = rememberTouchItemInteractions(onClick = onClick)
     Box(
         modifier = modifier,
     ) {
@@ -231,8 +233,8 @@ fun NavDrawerPreferenceListItem(
                         },
                     )
                 },
-                onClick = onClick,
-                modifier = Modifier.weight(1f),
+                onClick = touch.onClick,
+                modifier = Modifier.weight(1f).then(touch.modifier),
             )
             Row(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),

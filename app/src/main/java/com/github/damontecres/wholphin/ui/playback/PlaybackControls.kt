@@ -64,6 +64,7 @@ import com.github.damontecres.wholphin.ui.PreviewTvSpec
 import com.github.damontecres.wholphin.ui.components.Button
 import com.github.damontecres.wholphin.ui.components.SelectedLeadingContent
 import com.github.damontecres.wholphin.ui.components.TextButton
+import com.github.damontecres.wholphin.ui.input.rememberTouchItemInteractions
 import com.github.damontecres.wholphin.ui.seekBack
 import com.github.damontecres.wholphin.ui.seekForward
 import com.github.damontecres.wholphin.ui.skipStringRes
@@ -85,6 +86,8 @@ sealed interface PlaybackAction {
     data object ShowPlaylist : PlaybackAction
 
     data object ShowVideoFilterDialog : PlaybackAction
+
+    data object ToggleAudioOnlyMode : PlaybackAction
 
     data object SearchCaptions : PlaybackAction
 
@@ -116,6 +119,8 @@ fun PlaybackControls(
     controllerViewState: ControllerViewState,
     onPlaybackActionClick: (PlaybackAction) -> Unit,
     onClickPlaybackDialogType: (PlaybackDialogType) -> Unit,
+    audioOnlyModeEnabled: Boolean,
+    onToggleAudioOnlyMode: () -> Unit,
     moreFocusRequester: FocusRequester,
     captionFocusRequester: FocusRequester,
     settingsFocusRequester: FocusRequester,
@@ -211,6 +216,8 @@ fun PlaybackControls(
                     settingsFocusRequester = settingsFocusRequester,
                     onControllerInteraction = onControllerInteraction,
                     onClickPlaybackDialogType = onClickPlaybackDialogType,
+                    audioOnlyModeEnabled = audioOnlyModeEnabled,
+                    onToggleAudioOnlyMode = onToggleAudioOnlyMode,
                     modifier = Modifier,
                 )
             }
@@ -319,6 +326,8 @@ fun RightPlaybackButtons(
     settingsFocusRequester: FocusRequester,
     onControllerInteraction: () -> Unit,
     onClickPlaybackDialogType: (PlaybackDialogType) -> Unit,
+    audioOnlyModeEnabled: Boolean,
+    onToggleAudioOnlyMode: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -335,6 +344,17 @@ fun RightPlaybackButtons(
             },
             onControllerInteraction = onControllerInteraction,
             modifier = Modifier.focusRequester(captionFocusRequester),
+        )
+        // Audio-only mode (black screen while continuing audio playback)
+        PlaybackButton(
+            enabled = true,
+            iconRes = R.drawable.video_solid,
+            onClick = {
+                onControllerInteraction.invoke()
+                onToggleAudioOnlyMode.invoke()
+            },
+            isActive = audioOnlyModeEnabled,
+            onControllerInteraction = onControllerInteraction,
         )
         // Playback speed, etc
         PlaybackButton(
@@ -429,16 +449,18 @@ fun PlaybackButton(
     onControllerInteraction: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    isActive: Boolean = false,
     interactionSource: MutableInteractionSource? = null,
 ) {
     val selectedColor = MaterialTheme.colorScheme.border
+    val containerColor = if (isActive) selectedColor else AppColors.TransparentBlack25
     Button(
         enabled = enabled,
         onClick = onClick,
 //        shape = ButtonDefaults.shape(CircleShape),
         colors =
             ClickableSurfaceDefaults.colors(
-                containerColor = AppColors.TransparentBlack25,
+                containerColor = containerColor,
                 focusedContainerColor = selectedColor,
             ),
         contentPadding = PaddingValues(4.dp),
@@ -502,12 +524,14 @@ fun <T> BottomDialog(
             ) {
                 itemsIndexed(choices) { index, choice ->
                     val interactionSource = remember { MutableInteractionSource() }
+                    val selectChoice = {
+                        onDismissRequest()
+                        onSelectChoice(index, choice)
+                    }
+                    val touch = rememberTouchItemInteractions(onClick = selectChoice)
                     ListItem(
                         selected = choice == currentChoice,
-                        onClick = {
-                            onDismissRequest()
-                            onSelectChoice(index, choice)
-                        },
+                        onClick = touch.onClick,
                         leadingContent = {
                             SelectedLeadingContent(choice == currentChoice)
                         },
@@ -523,6 +547,7 @@ fun <T> BottomDialog(
                                 )
                             }
                         },
+                        modifier = Modifier.then(touch.modifier),
                         interactionSource = interactionSource,
                     )
                 }

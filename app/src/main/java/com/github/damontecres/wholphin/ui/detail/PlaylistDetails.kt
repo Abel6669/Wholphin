@@ -80,6 +80,7 @@ import com.github.damontecres.wholphin.ui.data.SortAndDirection
 import com.github.damontecres.wholphin.ui.enableMarquee
 import com.github.damontecres.wholphin.ui.formatDateTime
 import com.github.damontecres.wholphin.ui.ifElse
+import com.github.damontecres.wholphin.ui.input.rememberTouchItemInteractions
 import com.github.damontecres.wholphin.ui.launchIO
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.roundMinutes
@@ -584,10 +585,15 @@ fun PlaylistItem(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
     val focused by interactionSource.collectIsFocusedAsState()
+    val touch =
+        rememberTouchItemInteractions(
+            onClick = onClick,
+            onLongClick = onLongClick,
+        )
     ListItem(
         selected = false,
-        onClick = onClick,
-        onLongClick = onLongClick,
+        onClick = touch.onClick,
+        onLongClick = touch.onLongClick,
         interactionSource = interactionSource,
         headlineContent = {
             Text(
@@ -645,6 +651,6 @@ fun PlaylistItem(
                 )
             }
         },
-        modifier = modifier,
+        modifier = modifier.then(touch.modifier),
     )
 }

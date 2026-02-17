@@ -45,6 +45,9 @@ import com.github.damontecres.wholphin.ui.components.DialogItem
 import com.github.damontecres.wholphin.ui.components.DialogItemDivider
 import com.github.damontecres.wholphin.ui.components.EditTextBox
 import com.github.damontecres.wholphin.ui.components.ErrorMessage
+import com.github.damontecres.wholphin.ui.input.LocalInputCapabilities
+import com.github.damontecres.wholphin.ui.input.isTouchPrimary
+import com.github.damontecres.wholphin.ui.input.rememberTouchItemInteractions
 import com.github.damontecres.wholphin.ui.ifElse
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import org.jellyfin.sdk.model.api.RemoteSubtitleInfo
@@ -84,10 +87,13 @@ fun DownloadSubtitlesContent(
         }
 
         is SubtitleSearch.Success -> {
+            val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
             val dialogItems = convertRemoteSubtitles(s.options, onClickDownload)
             val focusRequester = remember { FocusRequester() }
-            LaunchedEffect(Unit) {
-                focusRequester.tryRequestFocus()
+            LaunchedEffect(touchPrimary) {
+                if (!touchPrimary) {
+                    focusRequester.tryRequestFocus()
+                }
             }
             val elevatedContainerColor =
                 MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp)
@@ -152,22 +158,26 @@ fun DownloadSubtitlesContent(
                                 }
 
                                 is DialogItem -> {
+                                    val touch =
+                                        rememberTouchItemInteractions(
+                                            onClick = item.onClick,
+                                            enabled = item.enabled,
+                                        )
                                     ListItem(
                                         selected = false,
                                         enabled = item.enabled,
-                                        onClick = {
-                                            item.onClick.invoke()
-                                        },
+                                        onClick = touch.onClick,
                                         headlineContent = item.headlineContent,
                                         overlineContent = item.overlineContent,
                                         supportingContent = item.supportingContent,
                                         leadingContent = item.leadingContent,
                                         trailingContent = item.trailingContent,
                                         modifier =
-                                            Modifier.ifElse(
-                                                index == 0,
-                                                Modifier.focusRequester(focusRequester),
-                                            ),
+                                            Modifier
+                                                .ifElse(
+                                                    index == 0 && !touchPrimary,
+                                                    Modifier.focusRequester(focusRequester),
+                                                ).then(touch.modifier),
                                     )
                                 }
                             }

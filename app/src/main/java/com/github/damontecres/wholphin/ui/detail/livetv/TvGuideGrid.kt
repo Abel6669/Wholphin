@@ -53,6 +53,8 @@ import com.github.damontecres.wholphin.ui.components.ErrorMessage
 import com.github.damontecres.wholphin.ui.components.ExpandableFaButton
 import com.github.damontecres.wholphin.ui.components.LoadingPage
 import com.github.damontecres.wholphin.ui.data.RowColumn
+import com.github.damontecres.wholphin.ui.input.LocalInputCapabilities
+import com.github.damontecres.wholphin.ui.input.isTouchPrimary
 import com.github.damontecres.wholphin.ui.launchIO
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.rememberPosition
@@ -77,6 +79,7 @@ fun TvGuideGrid(
     viewModel: LiveTvViewModel = hiltViewModel(),
 ) {
     val scope = rememberCoroutineScope()
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
 //    var firstLoad by rememberSaveable { mutableStateOf(true) }
 //    LaunchedEffect(Unit) {
 //        viewModel.init(firstLoad)
@@ -111,7 +114,7 @@ fun TvGuideGrid(
             var showItemDialog by remember { mutableStateOf<Int?>(null) }
             val focusRequester = remember { FocusRequester() }
             val buttonFocusRequester = remember { FocusRequester() }
-            if (requestFocusAfterLoading) {
+            if (requestFocusAfterLoading && !touchPrimary) {
                 LaunchedEffect(Unit) {
                     focusRequester.tryRequestFocus()
                 }
@@ -282,6 +285,7 @@ fun TvGuideGridContent(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
     val focusManager = LocalFocusManager.current
     val state = rememberSaveableProgramGuideState()
     val scope = rememberCoroutineScope()
@@ -589,7 +593,35 @@ fun TvGuideGridContent(
                 val program = programs.programs[programIndex]
                 val focused =
                     gridHasFocus && !channelColumnFocused && programIndex == focusedProgramIndex
-                Program(guideStart, program, focused, preferences.colorCodePrograms, Modifier)
+                Program(
+                    guideStart = guideStart,
+                    program = program,
+                    focused = focused,
+                    colorCode = preferences.colorCodePrograms,
+                    onClick =
+                        if (touchPrimary) {
+                            {
+                                val channelIndex =
+                                    channels.indexOfFirst { it.id == program.channelId }
+                                if (channelIndex >= 0) {
+                                    channelColumnFocused = false
+                                    val columnIndex =
+                                        programs.programsByChannel[program.channelId]
+                                            ?.indexOfFirst { it.id == program.id }
+                                            ?.coerceAtLeast(0)
+                                            ?: 0
+                                    val rowColumn = RowColumn(channelIndex, columnIndex)
+                                    focusedItem = rowColumn
+                                    focusedProgramIndex = programIndex
+                                    onFocus(rowColumn)
+                                }
+                                onClickProgram(programIndex, program)
+                            }
+                        } else {
+                            null
+                        },
+                    modifier = Modifier,
+                )
             }
 
             channels(
@@ -605,6 +637,23 @@ fun TvGuideGridContent(
                     channel = channel,
                     channelIndex = channelIndex,
                     focused = focused,
+                    onClick =
+                        if (touchPrimary) {
+                            {
+                                channelColumnFocused = true
+                                val rowColumn = RowColumn(channelIndex, 0)
+                                focusedItem = rowColumn
+                                focusedProgramIndex =
+                                    (0..<channelIndex).sumOf {
+                                        val channelId = channels[it].id
+                                        channelProgramCount[channelId] ?: 0
+                                    }
+                                onFocus(rowColumn)
+                                onClickChannel(channelIndex, channel)
+                            }
+                        } else {
+                            null
+                        },
                     modifier = Modifier,
                 )
             }

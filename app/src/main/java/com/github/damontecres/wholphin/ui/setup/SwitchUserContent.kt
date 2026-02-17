@@ -23,7 +23,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -43,10 +45,13 @@ import com.github.damontecres.wholphin.ui.components.CircularProgress
 import com.github.damontecres.wholphin.ui.components.EditTextBox
 import com.github.damontecres.wholphin.ui.components.TextButton
 import com.github.damontecres.wholphin.ui.dimAndBlur
+import com.github.damontecres.wholphin.ui.input.LocalInputCapabilities
+import com.github.damontecres.wholphin.ui.input.isTouchPrimary
 import com.github.damontecres.wholphin.ui.isNotNullOrBlank
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.util.LoadingState
+import kotlinx.coroutines.delay
 
 @Composable
 fun SwitchUserContent(
@@ -58,6 +63,8 @@ fun SwitchUserContent(
         ),
 ) {
     val context = LocalContext.current
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
+    val keyboardController = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) {
         viewModel.init()
     }
@@ -223,7 +230,15 @@ fun SwitchUserContent(
                         }
                         val focusRequester = remember { FocusRequester() }
                         val passwordFocusRequester = remember { FocusRequester() }
-                        LaunchedEffect(Unit) { focusRequester.tryRequestFocus() }
+                        LaunchedEffect(Unit) {
+                            if (touchPrimary) {
+                                delay(120)
+                            }
+                            focusRequester.tryRequestFocus()
+                            if (touchPrimary) {
+                                keyboardController?.show()
+                            }
+                        }
                         Text(
                             text = "Enter username/password to login to ${server.name ?: server.url}",
                             style = MaterialTheme.typography.titleMedium,
@@ -260,7 +275,14 @@ fun SwitchUserContent(
 //                                    passwordFocusRequester.tryRequestFocus()
 //                                },
                                 isInputValid = { userState !is LoadingState.Error },
-                                modifier = Modifier.focusRequester(focusRequester),
+                                modifier =
+                                    Modifier
+                                        .focusRequester(focusRequester)
+                                        .onFocusChanged {
+                                            if (touchPrimary && it.isFocused) {
+                                                keyboardController?.show()
+                                            }
+                                        },
                             )
                         }
                         Row(
@@ -289,7 +311,14 @@ fun SwitchUserContent(
                                         onGo = { onSubmit.invoke() },
                                     ),
                                 isInputValid = { userState !is LoadingState.Error },
-                                modifier = Modifier.focusRequester(passwordFocusRequester),
+                                modifier =
+                                    Modifier
+                                        .focusRequester(passwordFocusRequester)
+                                        .onFocusChanged {
+                                            if (touchPrimary && it.isFocused) {
+                                                keyboardController?.show()
+                                            }
+                                        },
                             )
                         }
                         TextButton(

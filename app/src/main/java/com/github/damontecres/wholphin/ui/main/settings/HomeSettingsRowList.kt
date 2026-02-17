@@ -41,6 +41,8 @@ import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.services.HomeRowConfigDisplay
 import com.github.damontecres.wholphin.ui.FontAwesome
 import com.github.damontecres.wholphin.ui.components.Button
+import com.github.damontecres.wholphin.ui.input.LocalInputCapabilities
+import com.github.damontecres.wholphin.ui.input.isTouchPrimary
 import com.github.damontecres.wholphin.ui.rememberInt
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import kotlinx.coroutines.launch
@@ -61,6 +63,7 @@ fun HomeSettingsRowList(
     onClickDelete: (Int) -> Unit,
     modifier: Modifier,
 ) {
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
@@ -71,8 +74,10 @@ fun HomeSettingsRowList(
 
     var position by rememberInt(0)
 
-    LaunchedEffect(Unit) {
-        focusRequesters.getOrNull(position)?.tryRequestFocus()
+    LaunchedEffect(position, touchPrimary) {
+        if (!touchPrimary) {
+            focusRequesters.getOrNull(position)?.tryRequestFocus()
+        }
     }
     Column(modifier = modifier) {
         TitleText(stringResource(R.string.customize_home))

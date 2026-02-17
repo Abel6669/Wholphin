@@ -1,5 +1,6 @@
 package com.github.damontecres.wholphin.ui.detail.livetv
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +33,7 @@ fun Program(
     program: TvProgram,
     focused: Boolean,
     colorCode: Boolean,
+    onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val background =
@@ -68,6 +70,14 @@ fun Program(
                 .background(
                     color = background,
                     shape = shape,
+                ).then(
+                    if (onClick != null) {
+                        Modifier.combinedClickable(
+                            onClick = onClick,
+                        )
+                    } else {
+                        Modifier
+                    },
                 ),
     ) {
         Row(
@@ -129,6 +139,7 @@ fun Channel(
     channel: TvChannel,
     channelIndex: Int,
     focused: Boolean,
+    onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val background =
@@ -145,6 +156,14 @@ fun Channel(
                 .background(
                     background,
                     shape = RoundedCornerShape(4.dp),
+                ).then(
+                    if (onClick != null) {
+                        Modifier.combinedClickable(
+                            onClick = onClick,
+                        )
+                    } else {
+                        Modifier
+                    },
                 ),
     ) {
         Row(

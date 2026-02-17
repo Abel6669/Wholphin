@@ -56,6 +56,7 @@ import androidx.tv.material3.surfaceColorAtElevation
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.data.model.TrackIndex
 import com.github.damontecres.wholphin.ui.FontAwesome
+import com.github.damontecres.wholphin.ui.input.rememberTouchItemInteractions
 import com.github.damontecres.wholphin.ui.isNotNullOrBlank
 import com.github.damontecres.wholphin.ui.playback.SimpleMediaStream
 import com.github.damontecres.wholphin.util.ExceptionHandler
@@ -269,21 +270,27 @@ fun DialogPopupContent(
                     }
 
                     is DialogItem -> {
+                        val onClickAction = {
+                            if (dismissOnClick) {
+                                onDismissRequest.invoke()
+                            }
+                            it.onClick.invoke()
+                        }
+                        val touch =
+                            rememberTouchItemInteractions(
+                                onClick = onClickAction,
+                                enabled = !waiting && it.enabled,
+                            )
                         ListItem(
                             selected = it.selected,
                             enabled = !waiting && it.enabled,
-                            onClick = {
-                                if (dismissOnClick) {
-                                    onDismissRequest.invoke()
-                                }
-                                it.onClick.invoke()
-                            },
+                            onClick = touch.onClick,
                             headlineContent = it.headlineContent,
                             overlineContent = it.overlineContent,
                             supportingContent = it.supportingContent,
                             leadingContent = it.leadingContent,
                             trailingContent = it.trailingContent,
-                            modifier = Modifier,
+                            modifier = Modifier.then(touch.modifier),
                         )
                     }
                 }

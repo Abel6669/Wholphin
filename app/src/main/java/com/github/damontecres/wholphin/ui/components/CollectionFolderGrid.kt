@@ -80,6 +80,8 @@ import com.github.damontecres.wholphin.ui.rememberInt
 import com.github.damontecres.wholphin.ui.setValueOnMain
 import com.github.damontecres.wholphin.ui.toServerString
 import com.github.damontecres.wholphin.ui.tryRequestFocus
+import com.github.damontecres.wholphin.ui.input.LocalInputCapabilities
+import com.github.damontecres.wholphin.ui.input.isTouchPrimary
 import com.github.damontecres.wholphin.ui.util.FilterUtils
 import com.github.damontecres.wholphin.util.ApiRequestPager
 import com.github.damontecres.wholphin.util.DataLoadingState
@@ -723,17 +725,18 @@ fun CollectionFolderGridContent(
     focusRequesterOnEmpty: FocusRequester? = null,
 ) {
     val context = LocalContext.current
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
 
     val pager = (loadingState as? DataLoadingState.Success)?.data
-    var showHeader by rememberSaveable { mutableStateOf(true) }
+    var showHeader by rememberSaveable(touchPrimary) { mutableStateOf(!touchPrimary) }
     var showViewOptions by rememberSaveable { mutableStateOf(false) }
     var viewOptions by remember { mutableStateOf(viewOptions) }
     val headerRowFocusRequester = remember { FocusRequester() }
 
     val gridFocusRequester = remember { FocusRequester() }
-    if (pager?.isNotEmpty() == true) {
+    if (pager?.isNotEmpty() == true && !touchPrimary) {
         RequestOrRestoreFocus(gridFocusRequester)
-    } else {
+    } else if (!touchPrimary) {
         LaunchedEffect(Unit) {
             (focusRequesterOnEmpty ?: headerRowFocusRequester).tryRequestFocus()
         }
@@ -742,6 +745,7 @@ fun CollectionFolderGridContent(
 
     var position by rememberInt(initialPosition)
     val focusedItem = pager?.getOrNull(position)
+    val showDetailsHeader = viewOptions.showDetails && (!touchPrimary || focusedItem != null)
     if (viewOptions.showDetails) {
         LaunchedEffect(focusedItem) {
             focusedItem?.let(onChangeBackdrop)
@@ -837,7 +841,7 @@ fun CollectionFolderGridContent(
                     }
                 }
             }
-            AnimatedVisibility(viewOptions.showDetails) {
+            AnimatedVisibility(showDetailsHeader) {
                 HomePageHeader(
                     item = focusedItem,
                     modifier =

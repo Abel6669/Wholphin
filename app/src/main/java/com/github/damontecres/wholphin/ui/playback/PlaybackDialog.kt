@@ -32,6 +32,7 @@ import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.data.model.TrackIndex
 import com.github.damontecres.wholphin.ui.AppColors
 import com.github.damontecres.wholphin.ui.components.SelectedLeadingContent
+import com.github.damontecres.wholphin.ui.input.rememberTouchItemInteractions
 import kotlin.time.Duration
 
 enum class PlaybackDialogType {
@@ -311,11 +312,11 @@ fun SubtitleChoiceBottomDialog(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 item {
+                    val selectDisabled = { onSelectChoice(TrackIndex.DISABLED) }
+                    val touch = rememberTouchItemInteractions(onClick = selectDisabled)
                     ListItem(
                         selected = currentChoice == TrackIndex.DISABLED,
-                        onClick = {
-                            onSelectChoice(TrackIndex.DISABLED)
-                        },
+                        onClick = touch.onClick,
                         leadingContent = {
                             SelectedLeadingContent(currentChoice == TrackIndex.DISABLED)
                         },
@@ -324,15 +325,16 @@ fun SubtitleChoiceBottomDialog(
                                 text = stringResource(R.string.none),
                             )
                         },
+                        modifier = Modifier.then(touch.modifier),
                         supportingContent = {},
                     )
                 }
                 item {
+                    val selectForced = { onSelectChoice(TrackIndex.ONLY_FORCED) }
+                    val touch = rememberTouchItemInteractions(onClick = selectForced)
                     ListItem(
                         selected = currentChoice == TrackIndex.ONLY_FORCED,
-                        onClick = {
-                            onSelectChoice(TrackIndex.ONLY_FORCED)
-                        },
+                        onClick = touch.onClick,
                         leadingContent = {
                             SelectedLeadingContent(currentChoice == TrackIndex.ONLY_FORCED)
                         },
@@ -341,16 +343,17 @@ fun SubtitleChoiceBottomDialog(
                                 text = stringResource(R.string.only_forced_subtitles),
                             )
                         },
+                        modifier = Modifier.then(touch.modifier),
                         supportingContent = {},
                     )
                 }
                 itemsIndexed(choices) { index, choice ->
                     val interactionSource = remember { MutableInteractionSource() }
+                    val selectChoice = { onSelectChoice(choice.index) }
+                    val touch = rememberTouchItemInteractions(onClick = selectChoice)
                     ListItem(
                         selected = choice.index == currentChoice,
-                        onClick = {
-                            onSelectChoice(choice.index)
-                        },
+                        onClick = touch.onClick,
                         leadingContent = {
                             SelectedLeadingContent(choice.index == currentChoice)
                         },
@@ -362,21 +365,29 @@ fun SubtitleChoiceBottomDialog(
                         supportingContent = {
                             if (choice.streamTitle != null) Text(choice.displayTitle)
                         },
+                        modifier = Modifier.then(touch.modifier),
                         interactionSource = interactionSource,
                     )
                 }
                 item {
                     HorizontalDivider()
+                    val selectSearch = { onSelectSearch() }
+                    val touch =
+                        rememberTouchItemInteractions(
+                            onClick = selectSearch,
+                            enabled = hasDownloadPermission,
+                        )
                     ListItem(
                         selected = false,
                         enabled = hasDownloadPermission,
-                        onClick = onSelectSearch,
+                        onClick = touch.onClick,
                         leadingContent = {},
                         headlineContent = {
                             Text(
                                 text = stringResource(R.string.search_and_download),
                             )
                         },
+                        modifier = Modifier.then(touch.modifier),
                         supportingContent = {},
                     )
                 }
@@ -425,12 +436,14 @@ fun StreamChoiceBottomDialog(
             ) {
                 itemsIndexed(choices) { index, choice ->
                     val interactionSource = remember { MutableInteractionSource() }
+                    val selectChoice = {
+                        onDismissRequest()
+                        onSelectChoice(index, choice)
+                    }
+                    val touch = rememberTouchItemInteractions(onClick = selectChoice)
                     ListItem(
                         selected = choice.index == currentChoice,
-                        onClick = {
-                            onDismissRequest()
-                            onSelectChoice(index, choice)
-                        },
+                        onClick = touch.onClick,
                         leadingContent = {
                             SelectedLeadingContent(choice.index == currentChoice)
                         },
@@ -442,6 +455,7 @@ fun StreamChoiceBottomDialog(
                         supportingContent = {
                             if (choice.streamTitle != null) Text(choice.displayTitle)
                         },
+                        modifier = Modifier.then(touch.modifier),
                         interactionSource = interactionSource,
                     )
                 }

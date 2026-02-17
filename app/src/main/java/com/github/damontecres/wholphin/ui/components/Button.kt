@@ -5,6 +5,7 @@ package com.github.damontecres.wholphin.ui.components
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -34,6 +35,8 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.ProvideTextStyle
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import com.github.damontecres.wholphin.ui.input.LocalInputCapabilities
+import com.github.damontecres.wholphin.ui.input.isTouchPrimary
 
 @Composable
 fun Button(
@@ -80,10 +83,24 @@ fun Button(
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
     Surface(
-        modifier = modifier.semantics { role = Role.Button },
-        onClick = onClick,
-        onLongClick = onLongClick,
+        modifier =
+            modifier
+                .semantics { role = Role.Button }
+                .then(
+                    if (touchPrimary) {
+                        Modifier.combinedClickable(
+                            enabled = enabled,
+                            onClick = onClick,
+                            onLongClick = onLongClick,
+                        )
+                    } else {
+                        Modifier
+                    },
+                ),
+        onClick = if (touchPrimary) ({}) else onClick,
+        onLongClick = if (touchPrimary) null else onLongClick,
         enabled = enabled,
         scale = scale,
         glow = glow,

@@ -1,6 +1,7 @@
 package com.github.damontecres.wholphin.ui.components
 
 import android.view.KeyEvent
+import android.view.MotionEvent
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.focusable
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -21,11 +23,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.input.pointer.pointerInteropFilter
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import com.github.damontecres.wholphin.preferences.AppThemeColors
 import com.github.damontecres.wholphin.ui.handleDPadKeyEvents
+import com.github.damontecres.wholphin.ui.input.LocalInputCapabilities
+import com.github.damontecres.wholphin.ui.input.isTouchPrimary
 import com.github.damontecres.wholphin.ui.theme.LocalTheme
+import kotlin.math.roundToLong
 
 /**
  * A TV capable control for choosing a value
@@ -42,12 +49,31 @@ fun SliderBar(
     interval: Int = 1,
     colors: SliderColors = SliderColors.default(),
 ) {
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
     val isFocused by interactionSource.collectIsFocusedAsState()
     val animatedIndicatorHeight by animateDpAsState(
         targetValue = 6.dp.times((if (isFocused) 2f else 1f)),
     )
     var currentValue by remember(value) { mutableLongStateOf(value) }
+    var trackWidthPx by remember { mutableFloatStateOf(0f) }
     val percent = (currentValue - min).toFloat() / (max - min)
+    val quantizedValue: (Long) -> Long = { raw ->
+        val clamped = raw.coerceIn(min, max)
+        if (interval <= 1) {
+            clamped
+        } else {
+            val steps = ((clamped - min).toDouble() / interval.toDouble()).roundToLong()
+            (min + (steps * interval)).coerceIn(min, max)
+        }
+    }
+    val onTouchSeek: (Float) -> Unit = { x ->
+        if (trackWidthPx > 0f) {
+            val seekPercent = (x / trackWidthPx).coerceIn(0f, 1f)
+            val raw = min + ((max - min) * seekPercent).roundToLong()
+            currentValue = quantizedValue(raw)
+            onChange(currentValue)
+        }
+    }
 
     val handleSeekEventModifier =
         Modifier.handleDPadKeyEvents(
@@ -81,10 +107,27 @@ fun SliderBar(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .height(animatedIndicatorHeight)
-                    .padding(horizontal = 4.dp)
-                    .then(handleSeekEventModifier)
-                    .focusable(interactionSource = interactionSource),
+                    .height(if (touchPrimary) 40.dp else animatedIndicatorHeight)
+                    .padding(horizontal = if (touchPrimary) 0.dp else 4.dp)
+                    .onSizeChanged { trackWidthPx = it.width.toFloat() }
+                    .pointerInteropFilter { event ->
+                        if (!touchPrimary) {
+                            return@pointerInteropFilter false
+                        }
+                        when (event.actionMasked) {
+                            MotionEvent.ACTION_DOWN,
+                            MotionEvent.ACTION_MOVE,
+                            MotionEvent.ACTION_UP,
+                            -> {
+                                onTouchSeek(event.x)
+                                true
+                            }
+
+                            else -> false
+                        }
+                    }
+                    .then(if (touchPrimary) Modifier else handleSeekEventModifier)
+                    .focusable(enabled = !touchPrimary, interactionSource = interactionSource),
             onDraw = {
                 val yOffset = size.height.div(2)
                 drawLine(

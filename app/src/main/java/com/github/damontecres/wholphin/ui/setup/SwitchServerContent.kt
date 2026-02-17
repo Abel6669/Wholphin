@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -30,7 +31,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -50,9 +53,12 @@ import com.github.damontecres.wholphin.ui.components.EditTextBox
 import com.github.damontecres.wholphin.ui.components.TextButton
 import com.github.damontecres.wholphin.ui.dimAndBlur
 import com.github.damontecres.wholphin.ui.ifElse
+import com.github.damontecres.wholphin.ui.input.LocalInputCapabilities
+import com.github.damontecres.wholphin.ui.input.isTouchPrimary
 import com.github.damontecres.wholphin.ui.isNotNullOrBlank
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.util.LoadingState
+import kotlinx.coroutines.delay
 
 @Composable
 fun SwitchServerContent(
@@ -61,6 +67,8 @@ fun SwitchServerContent(
 ) {
     val servers by viewModel.servers.observeAsState(listOf())
     val serverStatus by viewModel.serverStatus.observeAsState(mapOf())
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     var showAddServer by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf<com.github.damontecres.wholphin.data.model.JellyfinServer?>(null) }
@@ -107,7 +115,7 @@ fun SwitchServerContent(
             ) {
                 val focusRequester = remember { FocusRequester() }
                 val firstServerFocus = remember { FocusRequester() }
-                if (servers.isNotEmpty()) {
+                if (servers.isNotEmpty() && !touchPrimary) {
                     LaunchedEffect(Unit) { focusRequester.tryRequestFocus() }
                 }
                 LazyRow(
@@ -116,8 +124,8 @@ fun SwitchServerContent(
                     modifier =
                         Modifier
                             .wrapContentWidth()
-                            .focusRestorer(firstServerFocus)
-                            .focusRequester(focusRequester),
+                            .ifElse(!touchPrimary, Modifier.focusRestorer(firstServerFocus))
+                            .ifElse(!touchPrimary, Modifier.focusRequester(focusRequester)),
                 ) {
                     itemsIndexed(servers) { index, server ->
                         val status = serverStatus[server.id] ?: ServerConnectionStatus.Pending
@@ -144,7 +152,11 @@ fun SwitchServerContent(
                                 showDeleteDialog = server
                             },
                             allowDelete = true,
-                            modifier = Modifier.ifElse(index == 0, Modifier.focusRequester(firstServerFocus)),
+                            modifier =
+                                Modifier.ifElse(
+                                    index == 0 && !touchPrimary,
+                                    Modifier.focusRequester(firstServerFocus),
+                                ),
                         )
                     }
                     // Add Server card - always rightmost
@@ -227,7 +239,7 @@ fun SwitchServerContent(
 
             // Default focus to first discovered server if available
             LaunchedEffect(filteredDiscoveredServers.isNotEmpty(), showEnterAddress) {
-                if (!showEnterAddress && filteredDiscoveredServers.isNotEmpty()) {
+                if (!touchPrimary && !showEnterAddress && filteredDiscoveredServers.isNotEmpty()) {
                     firstDiscoveredServerFocusRequester.tryRequestFocus()
                 }
             }
@@ -250,6 +262,9 @@ fun SwitchServerContent(
                             .fillMaxWidth(.4f),
                 ) {
                     if (!showEnterAddress) {
+                        val openEnterAddress = {
+                            showEnterAddress = true
+                        }
                         // Show discovered servers first
                         Text(
                             text = stringResource(R.string.discovered_servers),
@@ -281,6 +296,9 @@ fun SwitchServerContent(
                                     key = { filteredDiscoveredServers[it].url },
                                 ) { index ->
                                     val server = filteredDiscoveredServers[index]
+                                    val onClickAction = {
+                                        viewModel.addServer(server.url)
+                                    }
                                     val focusRequester =
                                         if (index == 0) {
                                             firstDiscoveredServerFocusRequester
@@ -303,20 +321,32 @@ fun SwitchServerContent(
                                                 style = MaterialTheme.typography.bodyMedium,
                                             )
                                         },
-                                        onClick = {
-                                            viewModel.addServer(server.url)
-                                        },
-                                        modifier = Modifier.focusRequester(focusRequester),
+                                        onClick = if (touchPrimary) ({}) else onClickAction,
+                                        modifier =
+                                            Modifier
+                                                .ifElse(!touchPrimary, Modifier.focusRequester(focusRequester))
+                                                .ifElse(
+                                                    touchPrimary,
+                                                    Modifier.combinedClickable(
+                                                        onClick = onClickAction,
+                                                    ),
+                                                ),
                                     )
                                 }
                             }
                         }
 
                         TextButton(
-                            onClick = {
-                                showEnterAddress = true
-                            },
-                            modifier = Modifier.align(Alignment.CenterHorizontally),
+                            onClick = if (touchPrimary) ({}) else openEnterAddress,
+                            modifier =
+                                Modifier
+                                    .align(Alignment.CenterHorizontally)
+                                    .ifElse(
+                                        touchPrimary,
+                                        Modifier.combinedClickable(
+                                            onClick = openEnterAddress,
+                                        ),
+                                    ),
                         ) {
                             Text(text = stringResource(R.string.enter_server_address))
                         }
@@ -329,8 +359,14 @@ fun SwitchServerContent(
                         }
                         val textBoxFocusRequester = remember { FocusRequester() }
 
-                        LaunchedEffect(Unit) {
+                        LaunchedEffect(Unit, touchPrimary) {
+                            if (touchPrimary) {
+                                delay(120)
+                            }
                             textBoxFocusRequester.tryRequestFocus()
+                            if (touchPrimary) {
+                                keyboardController?.show()
+                            }
                         }
 
                         Text(
@@ -353,6 +389,11 @@ fun SwitchServerContent(
                             modifier =
                                 Modifier
                                     .focusRequester(textBoxFocusRequester)
+                                    .onFocusChanged {
+                                        if (touchPrimary && it.isFocused) {
+                                            keyboardController?.show()
+                                        }
+                                    }
                                     .fillMaxWidth(),
                         )
                         when (val st = state) {
@@ -368,9 +409,15 @@ fun SwitchServerContent(
                             else -> {}
                         }
                         TextButton(
-                            onClick = { submit.invoke() },
+                            onClick = if (touchPrimary) ({}) else ({ submit.invoke() }),
                             enabled = url.isNotNullOrBlank() && state == LoadingState.Pending,
-                            modifier = Modifier,
+                            modifier =
+                                Modifier.ifElse(
+                                    touchPrimary,
+                                    Modifier.combinedClickable(
+                                        onClick = { submit.invoke() },
+                                    ),
+                                ),
                         ) {
                             if (state == LoadingState.Loading) {
                                 CircularProgress(Modifier.size(32.dp))

@@ -2,6 +2,7 @@ package com.github.damontecres.wholphin.ui.setup
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,6 +57,9 @@ import com.github.damontecres.wholphin.ui.FontAwesome
 import com.github.damontecres.wholphin.ui.PreviewTvSpec
 import com.github.damontecres.wholphin.ui.components.DialogItem
 import com.github.damontecres.wholphin.ui.components.DialogPopup
+import com.github.damontecres.wholphin.ui.ifElse
+import com.github.damontecres.wholphin.ui.input.LocalInputCapabilities
+import com.github.damontecres.wholphin.ui.input.isTouchPrimary
 import com.github.damontecres.wholphin.ui.isNotNullOrBlank
 import com.github.damontecres.wholphin.ui.theme.WholphinTheme
 import com.github.damontecres.wholphin.ui.tryRequestFocus
@@ -76,6 +80,7 @@ fun UserList(
     modifier: Modifier = Modifier,
 ) {
     var showDeleteDialog by remember { mutableStateOf<JellyfinUser?>(null) }
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
 
     Column(
         modifier = modifier,
@@ -89,7 +94,7 @@ fun UserList(
         ) {
             val focusRequester = remember { FocusRequester() }
             val firstFocusRequester = remember { FocusRequester() }
-            if (users.isNotEmpty()) {
+            if (users.isNotEmpty() && !touchPrimary) {
                 LaunchedEffect(Unit) { focusRequester.tryRequestFocus() }
             }
             LazyRow(
@@ -98,8 +103,8 @@ fun UserList(
                 modifier =
                     Modifier
                         .wrapContentWidth()
-                        .focusRestorer(firstFocusRequester)
-                        .focusRequester(focusRequester),
+                        .ifElse(!touchPrimary, Modifier.focusRestorer(firstFocusRequester))
+                        .ifElse(!touchPrimary, Modifier.focusRequester(focusRequester)),
             ) {
                 itemsIndexed(users) { index, user ->
                     UserIconCard(
@@ -107,7 +112,12 @@ fun UserList(
                         isCurrentUser = user.user.id == currentUser?.id,
                         onClick = { onSwitchUser.invoke(user.user) },
                         onLongClick = { showDeleteDialog = user.user },
-                        modifier = if (index == 0) Modifier.focusRequester(firstFocusRequester) else Modifier,
+                        modifier =
+                            if (index == 0 && !touchPrimary) {
+                                Modifier.focusRequester(firstFocusRequester)
+                            } else {
+                                Modifier
+                            },
                     )
                 }
                 // Add User card - always rightmost
@@ -187,6 +197,7 @@ private fun UserIconCard(
     modifier: Modifier = Modifier,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
     // Generate unique color for this user
     val userColor = rememberIdColor(user.user.id)
 
@@ -203,10 +214,19 @@ private fun UserIconCard(
     ) {
         // Circular card with colored background
         Surface(
-            onClick = onClick,
-            onLongClick = onLongClick,
+            onClick = if (touchPrimary) ({}) else onClick,
+            onLongClick = if (touchPrimary) null else onLongClick,
             interactionSource = interactionSource,
-            modifier = Modifier.size(cardSize),
+            modifier =
+                Modifier
+                    .size(cardSize)
+                    .ifElse(
+                        touchPrimary,
+                        Modifier.combinedClickable(
+                            onClick = onClick,
+                            onLongClick = onLongClick,
+                        ),
+                    ),
             shape = ClickableSurfaceDefaults.shape(shape = CircleShape),
             colors =
                 ClickableSurfaceDefaults.colors(
@@ -358,6 +378,7 @@ private fun AddUserCard(
     modifier: Modifier = Modifier,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
 
     // Use a neutral gray color for the add user card
     val addUserColor = MaterialTheme.colorScheme.surfaceVariant
@@ -372,9 +393,17 @@ private fun AddUserCard(
     ) {
         // Circular card with colored background
         Surface(
-            onClick = onClick,
+            onClick = if (touchPrimary) ({}) else onClick,
             interactionSource = interactionSource,
-            modifier = Modifier.size(cardSize),
+            modifier =
+                Modifier
+                    .size(cardSize)
+                    .ifElse(
+                        touchPrimary,
+                        Modifier.combinedClickable(
+                            onClick = onClick,
+                        ),
+                    ),
             shape = ClickableSurfaceDefaults.shape(shape = CircleShape),
             colors =
                 ClickableSurfaceDefaults.colors(

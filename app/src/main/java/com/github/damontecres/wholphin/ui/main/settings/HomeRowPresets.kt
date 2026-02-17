@@ -21,6 +21,8 @@ import com.github.damontecres.wholphin.preferences.PrefContentScale
 import com.github.damontecres.wholphin.ui.AspectRatio
 import com.github.damontecres.wholphin.ui.Cards
 import com.github.damontecres.wholphin.ui.components.ViewOptionImageType
+import com.github.damontecres.wholphin.ui.input.LocalInputCapabilities
+import com.github.damontecres.wholphin.ui.input.isTouchPrimary
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import org.jellyfin.sdk.model.api.CollectionType
 
@@ -167,6 +169,7 @@ fun HomeRowPresetsContent(
     onApply: (HomeRowPresets) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
     val presets =
         remember {
             listOf(
@@ -176,7 +179,9 @@ fun HomeRowPresetsContent(
             )
         }
     val focusRequesters = remember { List(presets.size) { FocusRequester() } }
-    LaunchedEffect(Unit) { focusRequesters[0].tryRequestFocus() }
+    LaunchedEffect(touchPrimary) {
+        if (!touchPrimary) focusRequesters[0].tryRequestFocus()
+    }
     Column(modifier = modifier) {
         TitleText(stringResource(R.string.display_presets))
         LazyColumn(

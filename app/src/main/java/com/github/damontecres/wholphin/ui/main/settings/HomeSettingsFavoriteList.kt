@@ -16,6 +16,8 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.github.damontecres.wholphin.R
+import com.github.damontecres.wholphin.ui.input.LocalInputCapabilities
+import com.github.damontecres.wholphin.ui.input.isTouchPrimary
 import com.github.damontecres.wholphin.ui.ifElse
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -26,7 +28,10 @@ fun HomeSettingsFavoriteList(
     modifier: Modifier = Modifier,
     firstFocus: FocusRequester = remember { FocusRequester() },
 ) {
-    LaunchedEffect(Unit) { firstFocus.tryRequestFocus() }
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
+    LaunchedEffect(touchPrimary) {
+        if (!touchPrimary) firstFocus.tryRequestFocus()
+    }
     Column(modifier = modifier) {
         TitleText(
             stringResource(R.string.add_row_for, stringResource(R.string.favorites)),

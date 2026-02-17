@@ -23,6 +23,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.pluralStringResource
@@ -45,7 +47,12 @@ import com.github.damontecres.wholphin.ui.Cards
 import com.github.damontecres.wholphin.ui.FontAwesome
 import com.github.damontecres.wholphin.ui.PreviewTvSpec
 import com.github.damontecres.wholphin.ui.enableMarquee
+import com.github.damontecres.wholphin.ui.input.LocalInputCapabilities
+import com.github.damontecres.wholphin.ui.input.isTouchPrimary
+import com.github.damontecres.wholphin.ui.input.touchClickable
+import com.github.damontecres.wholphin.ui.input.touchSelectOnPress
 import com.github.damontecres.wholphin.ui.theme.WholphinTheme
+import com.github.damontecres.wholphin.ui.tryRequestFocus
 import kotlinx.coroutines.delay
 
 @Composable
@@ -58,6 +65,8 @@ fun DiscoverItemCard(
     modifier: Modifier = Modifier,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
+    val touchPrimary = LocalInputCapabilities.current.isTouchPrimary
+    val focusRequester = remember { FocusRequester() }
     val focused by interactionSource.collectIsFocusedAsState()
     val spaceBetween by animateDpAsState(if (focused) 12.dp else 4.dp)
     val spaceBelow by animateDpAsState(if (focused) 4.dp else 12.dp)
@@ -85,10 +94,15 @@ fun DiscoverItemCard(
         Card(
             modifier =
                 Modifier
+                    .focusRequester(focusRequester)
+                    .touchSelectOnPress {
+                        focusRequester.tryRequestFocus()
+                    }
                     .size(Dp.Unspecified, Cards.height2x3)
-                    .aspectRatio(AspectRatios.TALL),
-            onClick = onClick,
-            onLongClick = onLongClick,
+                    .aspectRatio(AspectRatios.TALL)
+                    .touchClickable(onClick = onClick, onLongClick = onLongClick),
+            onClick = if (touchPrimary) ({}) else onClick,
+            onLongClick = if (touchPrimary) null else onLongClick,
             interactionSource = interactionSource,
             colors =
                 CardDefaults.colors(
